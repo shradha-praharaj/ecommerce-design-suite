@@ -51,11 +51,11 @@ export interface ConversationCheckpoint {
   goal?: string | null;
   recipient?: string | null;
   persona?:
-    | 'parent'
-    | 'student'
-    | 'gamer'
-    | 'professional'
-    | 'gift_buyer'
+    | "parent"
+    | "student"
+    | "gamer"
+    | "professional"
+    | "gift_buyer"
     | string
     | null;
   usageIntensity?: string | null;
@@ -65,6 +65,88 @@ export interface ConversationCheckpoint {
   nextQuestion?: string | null;
   personalizationEnabled?: boolean;
   correctionRevision?: number;
+  complaint?: ComplaintWorkflowState;
+}
+
+export type ComplaintType =
+  | "DAMAGED_PRODUCT"
+  | "WRONG_PRODUCT"
+  | "MISSING_ITEM"
+  | "DELAYED_DELIVERY"
+  | "DEFECTIVE_PRODUCT"
+  | "REFUND_REQUEST"
+  | "REPLACEMENT_REQUEST";
+
+export type ComplaintResolution =
+  | "REPLACEMENT"
+  | "REFUND"
+  | "HUMAN_REVIEW"
+  | "ADDITIONAL_INFORMATION"
+  | "INELIGIBLE";
+
+export type ComplaintStatus =
+  | "OPEN"
+  | "AWAITING_INFORMATION"
+  | "AWAITING_CONFIRMATION"
+  | "PENDING_REVIEW"
+  | "APPROVED"
+  | "REJECTED"
+  | "RESOLVED"
+  | "CANCELLED";
+
+export interface ComplaintWorkflowState {
+  stage:
+    | "awaiting_order"
+    | "awaiting_item"
+    | "awaiting_confirmation"
+    | "created"
+    | "cancelled"
+    | "ineligible";
+  complaintType?: ComplaintType;
+  description?: string;
+  orderId?: number;
+  orderItemId?: number;
+  requestedResolution?: ComplaintResolution;
+  recommendedResolution?: ComplaintResolution;
+}
+
+export interface ComplaintWorkflow {
+  stage:
+    | "analysis"
+    | "verification"
+    | "eligibility"
+    | "inventory"
+    | "recommendation"
+    | "confirmation"
+    | "created"
+    | "cancelled"
+    | "ineligible";
+  currentStep: number;
+  complaintType?: ComplaintType;
+  orderId?: number;
+  item?: {
+    orderItemId: number;
+    productId: number;
+    name: string;
+    imageUrl: string | null;
+    quantity: number;
+  };
+  eligibility?: {
+    eligible: boolean;
+    reason: string;
+    demoPolicy: string;
+  };
+  inventory?: {
+    available: boolean;
+    stockCount: number | null;
+  };
+  recommendation?: {
+    resolution: ComplaintResolution;
+    reason: string;
+    requiresHumanReview: boolean;
+  };
+  reference?: string;
+  status?: ComplaintStatus;
 }
 
 export interface AgentResponse {
@@ -82,12 +164,13 @@ export interface AgentResponse {
     recentOrderCount: number;
     interests?: string[];
   } | null;
+  complaintWorkflow?: ComplaintWorkflow;
   conversationId?: number;
   checkpoint?: ConversationCheckpoint;
   explanation?: {
     why: string[];
     tradeoffs?: string[];
-    source: 'catalog' | 'user_preferences' | 'order_history';
+    source: "catalog" | "user_preferences" | "order_history";
   };
 }
 
@@ -99,7 +182,7 @@ export interface ParsedIntent {
   minPrice?: number | null;
   keyword?: string | null;
   brands?: string[] | null;
-  sortByPrice?: 'asc' | 'desc' | null;
+  sortByPrice?: "asc" | "desc" | null;
   sortByRating?: boolean;
   reply?: string;
 }

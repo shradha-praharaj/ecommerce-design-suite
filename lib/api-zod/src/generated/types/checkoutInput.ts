@@ -11,4 +11,6 @@ import type { CheckoutInputPayment } from './checkoutInputPayment';
 export interface CheckoutInput {
   address: CheckoutInputAddress;
   payment: CheckoutInputPayment;
+  /** Optional coupon code to apply at checkout */
+  couponCode?: string;
 }

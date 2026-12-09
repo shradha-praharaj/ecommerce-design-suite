@@ -10,4 +10,7 @@ import type { AIChatInputHistoryItem } from './aIChatInputHistoryItem';
 export interface AIChatInput {
   message: string;
   history?: AIChatInputHistoryItem[];
+  conversationId?: number;
+  clientMessageId?: string;
+  personalizationEnabled?: boolean;
 }

@@ -13,6 +13,14 @@ export type SearchProductsParams = {
  */
 q?: string;
 category?: string;
+/**
+ * Filter by department, e.g. Gaming
+ */
+department?: string;
+/**
+ * Filter by component type, e.g. Processor
+ */
+componentType?: string;
 minPrice?: number;
 maxPrice?: number;
 inStock?: boolean;

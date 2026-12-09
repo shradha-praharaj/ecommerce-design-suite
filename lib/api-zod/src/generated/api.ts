@@ -82,12 +82,17 @@ export const ListProductsResponseItem = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 })
@@ -105,12 +110,17 @@ export const ListDealsResponseItem = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 })
@@ -126,6 +136,8 @@ export const searchProductsQueryLimitDefault = 20;
 export const SearchProductsQueryParams = zod.object({
   "q": zod.coerce.string().optional().describe('Text search query (matches name, brand, category)'),
   "category": zod.coerce.string().optional(),
+  "department": zod.coerce.string().optional().describe('Filter by department, e.g. Gaming'),
+  "componentType": zod.coerce.string().optional().describe('Filter by component type, e.g. Processor'),
   "minPrice": zod.coerce.number().optional(),
   "maxPrice": zod.coerce.number().optional(),
   "inStock": zod.coerce.boolean().optional(),
@@ -143,12 +155,17 @@ export const SearchProductsResponse = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 })),
@@ -163,7 +180,11 @@ export const SearchProductsResponse = zod.object({
  */
 export const GetCategoriesResponseItem = zod.object({
   "name": zod.string(),
-  "count": zod.number()
+  "count": zod.number(),
+  "subcategories": zod.array(zod.object({
+  "name": zod.string().optional(),
+  "count": zod.number().optional()
+})).optional()
 })
 export const GetCategoriesResponse = zod.array(GetCategoriesResponseItem)
 
@@ -183,12 +204,17 @@ export const GetProductResponse = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 })
@@ -215,12 +241,17 @@ export const GetHomepageRecommendationsResponse = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 }),
@@ -240,12 +271,17 @@ export const GetHomepageRecommendationsResponse = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 }),
@@ -265,12 +301,17 @@ export const GetHomepageRecommendationsResponse = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 }),
@@ -301,12 +342,17 @@ export const GetPdpRecommendationsResponse = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 }),
@@ -326,12 +372,17 @@ export const GetPdpRecommendationsResponse = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 }),
@@ -351,12 +402,17 @@ export const GetPdpRecommendationsResponse = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 }),
@@ -383,12 +439,17 @@ export const GetCartRecommendationsResponse = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 }),
@@ -408,12 +469,17 @@ export const GetCartRecommendationsResponse = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 }),
@@ -433,12 +499,17 @@ export const GetCartRecommendationsResponse = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 }),
@@ -461,22 +532,37 @@ export const GetCartResponse = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 }),
   "quantity": zod.number()
 })),
   "subtotal": zod.number(),
+  "productDiscountAmount": zod.number().optional(),
   "discount": zod.number(),
   "deliveryFee": zod.number(),
   "total": zod.number(),
-  "couponApplied": zod.string().nullable()
+  "couponApplied": zod.string().nullable(),
+  "couponInfo": zod.object({
+  "code": zod.string().optional(),
+  "campaignName": zod.string().optional(),
+  "discountType": zod.enum(['percent', 'fixed']).optional(),
+  "discountValue": zod.number().optional(),
+  "appliedDiscount": zod.number().optional(),
+  "eligibleSubtotal": zod.number().optional(),
+  "rejectionReason": zod.string().nullish()
+}).optional()
 })
 
 
@@ -498,22 +584,37 @@ export const AddToCartResponse = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 }),
   "quantity": zod.number()
 })),
   "subtotal": zod.number(),
+  "productDiscountAmount": zod.number().optional(),
   "discount": zod.number(),
   "deliveryFee": zod.number(),
   "total": zod.number(),
-  "couponApplied": zod.string().nullable()
+  "couponApplied": zod.string().nullable(),
+  "couponInfo": zod.object({
+  "code": zod.string().optional(),
+  "campaignName": zod.string().optional(),
+  "discountType": zod.enum(['percent', 'fixed']).optional(),
+  "discountValue": zod.number().optional(),
+  "appliedDiscount": zod.number().optional(),
+  "eligibleSubtotal": zod.number().optional(),
+  "rejectionReason": zod.string().nullish()
+}).optional()
 })
 
 
@@ -538,22 +639,37 @@ export const UpdateCartItemResponse = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 }),
   "quantity": zod.number()
 })),
   "subtotal": zod.number(),
+  "productDiscountAmount": zod.number().optional(),
   "discount": zod.number(),
   "deliveryFee": zod.number(),
   "total": zod.number(),
-  "couponApplied": zod.string().nullable()
+  "couponApplied": zod.string().nullable(),
+  "couponInfo": zod.object({
+  "code": zod.string().optional(),
+  "campaignName": zod.string().optional(),
+  "discountType": zod.enum(['percent', 'fixed']).optional(),
+  "discountValue": zod.number().optional(),
+  "appliedDiscount": zod.number().optional(),
+  "eligibleSubtotal": zod.number().optional(),
+  "rejectionReason": zod.string().nullish()
+}).optional()
 })
 
 
@@ -574,22 +690,37 @@ export const RemoveFromCartResponse = zod.object({
   "originalPrice": zod.number().nullish(),
   "discountPct": zod.number().nullish(),
   "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
   "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
   "rating": zod.number(),
   "reviewCount": zod.number(),
   "inStock": zod.boolean(),
   "stockCount": zod.number().nullish(),
-  "specs": zod.string().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
   "isFeatured": zod.boolean().optional(),
   "isDeal": zod.boolean().optional()
 }),
   "quantity": zod.number()
 })),
   "subtotal": zod.number(),
+  "productDiscountAmount": zod.number().optional(),
   "discount": zod.number(),
   "deliveryFee": zod.number(),
   "total": zod.number(),
-  "couponApplied": zod.string().nullable()
+  "couponApplied": zod.string().nullable(),
+  "couponInfo": zod.object({
+  "code": zod.string().optional(),
+  "campaignName": zod.string().optional(),
+  "discountType": zod.enum(['percent', 'fixed']).optional(),
+  "discountValue": zod.number().optional(),
+  "appliedDiscount": zod.number().optional(),
+  "eligibleSubtotal": zod.number().optional(),
+  "rejectionReason": zod.string().nullish()
+}).optional()
 })
 
 
@@ -607,7 +738,8 @@ export const ProcessCheckoutBody = zod.object({
   "cardNumber": zod.string().optional(),
   "expiry": zod.string().optional(),
   "cvv": zod.string().optional()
-})
+}),
+  "couponCode": zod.string().optional().describe('Optional coupon code to apply at checkout')
 })
 
 export const ProcessCheckoutResponse = zod.object({
@@ -631,6 +763,139 @@ export const GetOrdersResponse = zod.array(GetOrdersResponseItem)
 
 
 /**
+ * @summary List complaints owned by the authenticated customer
+ */
+export const ListComplaintsResponseItem = zod.object({
+  "id": zod.number(),
+  "reference": zod.string(),
+  "orderId": zod.number(),
+  "orderItemId": zod.number(),
+  "complaintType": zod.enum(['DAMAGED_PRODUCT', 'WRONG_PRODUCT', 'MISSING_ITEM', 'DELAYED_DELIVERY', 'DEFECTIVE_PRODUCT', 'REFUND_REQUEST', 'REPLACEMENT_REQUEST']),
+  "description": zod.string(),
+  "requestedResolution": zod.enum(['REPLACEMENT', 'REFUND', 'HUMAN_REVIEW', 'ADDITIONAL_INFORMATION', 'INELIGIBLE']),
+  "recommendedResolution": zod.enum(['REPLACEMENT', 'REFUND', 'HUMAN_REVIEW', 'ADDITIONAL_INFORMATION', 'INELIGIBLE']),
+  "status": zod.enum(['OPEN', 'AWAITING_INFORMATION', 'AWAITING_CONFIRMATION', 'PENDING_REVIEW', 'APPROVED', 'REJECTED', 'RESOLVED', 'CANCELLED']),
+  "policyEvaluation": zod.record(zod.string(), zod.unknown()),
+  "resolutionDetails": zod.record(zod.string(), zod.unknown()).nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "resolvedAt": zod.coerce.date().nullish()
+})
+export const ListComplaintsResponse = zod.array(ListComplaintsResponseItem)
+
+
+/**
+ * @summary Create a complaint awaiting customer confirmation
+ */
+
+
+export const createComplaintBodyDescriptionMin = 10;
+export const createComplaintBodyDescriptionMax = 2000;
+
+
+
+export const CreateComplaintBody = zod.object({
+  "orderId": zod.number().min(1),
+  "orderItemId": zod.number().min(1),
+  "complaintType": zod.enum(['DAMAGED_PRODUCT', 'WRONG_PRODUCT', 'MISSING_ITEM', 'DELAYED_DELIVERY', 'DEFECTIVE_PRODUCT', 'REFUND_REQUEST', 'REPLACEMENT_REQUEST']),
+  "description": zod.string().min(createComplaintBodyDescriptionMin).max(createComplaintBodyDescriptionMax),
+  "requestedResolution": zod.enum(['REPLACEMENT', 'REFUND', 'HUMAN_REVIEW', 'ADDITIONAL_INFORMATION', 'INELIGIBLE'])
+})
+
+export const CreateComplaintResponse = zod.object({
+  "id": zod.number(),
+  "reference": zod.string(),
+  "orderId": zod.number(),
+  "orderItemId": zod.number(),
+  "complaintType": zod.enum(['DAMAGED_PRODUCT', 'WRONG_PRODUCT', 'MISSING_ITEM', 'DELAYED_DELIVERY', 'DEFECTIVE_PRODUCT', 'REFUND_REQUEST', 'REPLACEMENT_REQUEST']),
+  "description": zod.string(),
+  "requestedResolution": zod.enum(['REPLACEMENT', 'REFUND', 'HUMAN_REVIEW', 'ADDITIONAL_INFORMATION', 'INELIGIBLE']),
+  "recommendedResolution": zod.enum(['REPLACEMENT', 'REFUND', 'HUMAN_REVIEW', 'ADDITIONAL_INFORMATION', 'INELIGIBLE']),
+  "status": zod.enum(['OPEN', 'AWAITING_INFORMATION', 'AWAITING_CONFIRMATION', 'PENDING_REVIEW', 'APPROVED', 'REJECTED', 'RESOLVED', 'CANCELLED']),
+  "policyEvaluation": zod.record(zod.string(), zod.unknown()),
+  "resolutionDetails": zod.record(zod.string(), zod.unknown()).nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "resolvedAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Get an owned complaint request
+ */
+export const GetComplaintParams = zod.object({
+  "complaintId": zod.coerce.number()
+})
+
+export const GetComplaintResponse = zod.object({
+  "id": zod.number(),
+  "reference": zod.string(),
+  "orderId": zod.number(),
+  "orderItemId": zod.number(),
+  "complaintType": zod.enum(['DAMAGED_PRODUCT', 'WRONG_PRODUCT', 'MISSING_ITEM', 'DELAYED_DELIVERY', 'DEFECTIVE_PRODUCT', 'REFUND_REQUEST', 'REPLACEMENT_REQUEST']),
+  "description": zod.string(),
+  "requestedResolution": zod.enum(['REPLACEMENT', 'REFUND', 'HUMAN_REVIEW', 'ADDITIONAL_INFORMATION', 'INELIGIBLE']),
+  "recommendedResolution": zod.enum(['REPLACEMENT', 'REFUND', 'HUMAN_REVIEW', 'ADDITIONAL_INFORMATION', 'INELIGIBLE']),
+  "status": zod.enum(['OPEN', 'AWAITING_INFORMATION', 'AWAITING_CONFIRMATION', 'PENDING_REVIEW', 'APPROVED', 'REJECTED', 'RESOLVED', 'CANCELLED']),
+  "policyEvaluation": zod.record(zod.string(), zod.unknown()),
+  "resolutionDetails": zod.record(zod.string(), zod.unknown()).nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "resolvedAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Confirm a proposed resolution and submit it for review
+ */
+export const ConfirmComplaintParams = zod.object({
+  "complaintId": zod.coerce.number()
+})
+
+export const ConfirmComplaintResponse = zod.object({
+  "id": zod.number(),
+  "reference": zod.string(),
+  "orderId": zod.number(),
+  "orderItemId": zod.number(),
+  "complaintType": zod.enum(['DAMAGED_PRODUCT', 'WRONG_PRODUCT', 'MISSING_ITEM', 'DELAYED_DELIVERY', 'DEFECTIVE_PRODUCT', 'REFUND_REQUEST', 'REPLACEMENT_REQUEST']),
+  "description": zod.string(),
+  "requestedResolution": zod.enum(['REPLACEMENT', 'REFUND', 'HUMAN_REVIEW', 'ADDITIONAL_INFORMATION', 'INELIGIBLE']),
+  "recommendedResolution": zod.enum(['REPLACEMENT', 'REFUND', 'HUMAN_REVIEW', 'ADDITIONAL_INFORMATION', 'INELIGIBLE']),
+  "status": zod.enum(['OPEN', 'AWAITING_INFORMATION', 'AWAITING_CONFIRMATION', 'PENDING_REVIEW', 'APPROVED', 'REJECTED', 'RESOLVED', 'CANCELLED']),
+  "policyEvaluation": zod.record(zod.string(), zod.unknown()),
+  "resolutionDetails": zod.record(zod.string(), zod.unknown()).nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "resolvedAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Cancel an owned active complaint request
+ */
+export const CancelComplaintParams = zod.object({
+  "complaintId": zod.coerce.number()
+})
+
+export const CancelComplaintResponse = zod.object({
+  "id": zod.number(),
+  "reference": zod.string(),
+  "orderId": zod.number(),
+  "orderItemId": zod.number(),
+  "complaintType": zod.enum(['DAMAGED_PRODUCT', 'WRONG_PRODUCT', 'MISSING_ITEM', 'DELAYED_DELIVERY', 'DEFECTIVE_PRODUCT', 'REFUND_REQUEST', 'REPLACEMENT_REQUEST']),
+  "description": zod.string(),
+  "requestedResolution": zod.enum(['REPLACEMENT', 'REFUND', 'HUMAN_REVIEW', 'ADDITIONAL_INFORMATION', 'INELIGIBLE']),
+  "recommendedResolution": zod.enum(['REPLACEMENT', 'REFUND', 'HUMAN_REVIEW', 'ADDITIONAL_INFORMATION', 'INELIGIBLE']),
+  "status": zod.enum(['OPEN', 'AWAITING_INFORMATION', 'AWAITING_CONFIRMATION', 'PENDING_REVIEW', 'APPROVED', 'REJECTED', 'RESOLVED', 'CANCELLED']),
+  "policyEvaluation": zod.record(zod.string(), zod.unknown()),
+  "resolutionDetails": zod.record(zod.string(), zod.unknown()).nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "resolvedAt": zod.coerce.date().nullish()
+})
+
+
+/**
  * @summary Send a message to the AI Chatbot
  */
 export const AiChatBody = zod.object({
@@ -638,11 +903,300 @@ export const AiChatBody = zod.object({
   "history": zod.array(zod.object({
   "role": zod.string().optional(),
   "content": zod.string().optional()
-})).optional()
+})).optional(),
+  "conversationId": zod.number().optional(),
+  "clientMessageId": zod.string().optional(),
+  "personalizationEnabled": zod.boolean().optional()
 })
 
+export const aiChatResponseComplaintWorkflowCurrentStepMax = 8;
+
+
+
 export const AiChatResponse = zod.object({
-  "response": zod.string()
+  "reply": zod.string(),
+  "products": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "brand": zod.string(),
+  "price": zod.number(),
+  "originalPrice": zod.number().nullish(),
+  "discountPct": zod.number().nullish(),
+  "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
+  "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
+  "rating": zod.number(),
+  "reviewCount": zod.number(),
+  "inStock": zod.boolean(),
+  "stockCount": zod.number().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
+  "isFeatured": zod.boolean().optional(),
+  "isDeal": zod.boolean().optional()
+})),
+  "orders": zod.array(zod.object({
+  "id": zod.number(),
+  "totalAmount": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.string(),
+  "shippingAddress": zod.record(zod.string(), zod.unknown()).optional(),
+  "paymentDetails": zod.record(zod.string(), zod.unknown()).optional()
+})),
+  "requiresLogin": zod.boolean().optional(),
+  "requiresHumanReview": zod.boolean().optional(),
+  "manualSearchMode": zod.boolean().optional(),
+  "followUp": zod.array(zod.string()).optional(),
+  "complaintWorkflow": zod.object({
+  "stage": zod.enum(['analysis', 'verification', 'eligibility', 'inventory', 'recommendation', 'confirmation', 'created', 'cancelled', 'ineligible']),
+  "currentStep": zod.number().min(1).max(aiChatResponseComplaintWorkflowCurrentStepMax),
+  "complaintType": zod.enum(['DAMAGED_PRODUCT', 'WRONG_PRODUCT', 'MISSING_ITEM', 'DELAYED_DELIVERY', 'DEFECTIVE_PRODUCT', 'REFUND_REQUEST', 'REPLACEMENT_REQUEST']).optional(),
+  "orderId": zod.number().optional(),
+  "item": zod.object({
+  "orderItemId": zod.number(),
+  "productId": zod.number(),
+  "name": zod.string(),
+  "imageUrl": zod.string().nullish(),
+  "quantity": zod.number()
+}).optional(),
+  "eligibility": zod.object({
+  "eligible": zod.boolean(),
+  "reason": zod.string(),
+  "demoPolicy": zod.string()
+}).optional(),
+  "inventory": zod.object({
+  "available": zod.boolean(),
+  "stockCount": zod.number().nullable()
+}).optional(),
+  "recommendation": zod.object({
+  "resolution": zod.enum(['REPLACEMENT', 'REFUND', 'HUMAN_REVIEW', 'ADDITIONAL_INFORMATION', 'INELIGIBLE']),
+  "reason": zod.string(),
+  "requiresHumanReview": zod.boolean()
+}).optional(),
+  "reference": zod.string().optional(),
+  "status": zod.enum(['OPEN', 'AWAITING_INFORMATION', 'AWAITING_CONFIRMATION', 'PENDING_REVIEW', 'APPROVED', 'REJECTED', 'RESOLVED', 'CANCELLED']).optional()
+}).optional(),
+  "conversationId": zod.number().optional(),
+  "checkpoint": zod.record(zod.string(), zod.unknown()).optional(),
+  "response": zod.string().optional()
+})
+
+
+/**
+ * @summary List the authenticated user's AI conversations
+ */
+export const ListAIConversationsResponseItem = zod.object({
+  "id": zod.number(),
+  "userId": zod.number(),
+  "title": zod.string().nullish(),
+  "personalizationEnabled": zod.boolean().optional(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListAIConversationsResponse = zod.array(ListAIConversationsResponseItem)
+
+
+/**
+ * @summary Resume an owned AI conversation
+ */
+export const GetAIConversationParams = zod.object({
+  "conversationId": zod.coerce.number()
+})
+
+export const GetAIConversationResponse = zod.object({
+  "conversationId": zod.number(),
+  "history": zod.array(zod.object({
+  "role": zod.string(),
+  "content": zod.string()
+})),
+  "checkpoint": zod.record(zod.string(), zod.unknown()).optional(),
+  "personalizationEnabled": zod.boolean()
+})
+
+
+/**
+ * @summary Permanently delete an owned AI conversation
+ */
+export const DeleteAIConversationParams = zod.object({
+  "conversationId": zod.coerce.number()
+})
+
+export const DeleteAIConversationResponse = zod.void()
+
+
+/**
+ * @summary Apply or validate a coupon against the current cart
+ */
+export const ApplyCouponBody = zod.object({
+  "couponCode": zod.string()
+})
+
+export const ApplyCouponResponse = zod.object({
+  "items": zod.array(zod.object({
+  "product": zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "brand": zod.string(),
+  "price": zod.number(),
+  "originalPrice": zod.number().nullish(),
+  "discountPct": zod.number().nullish(),
+  "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
+  "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
+  "rating": zod.number(),
+  "reviewCount": zod.number(),
+  "inStock": zod.boolean(),
+  "stockCount": zod.number().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
+  "isFeatured": zod.boolean().optional(),
+  "isDeal": zod.boolean().optional()
+}),
+  "quantity": zod.number()
+})),
+  "subtotal": zod.number(),
+  "productDiscountAmount": zod.number().optional(),
+  "discount": zod.number(),
+  "deliveryFee": zod.number(),
+  "total": zod.number(),
+  "couponApplied": zod.string().nullable(),
+  "couponInfo": zod.object({
+  "code": zod.string().optional(),
+  "campaignName": zod.string().optional(),
+  "discountType": zod.enum(['percent', 'fixed']).optional(),
+  "discountValue": zod.number().optional(),
+  "appliedDiscount": zod.number().optional(),
+  "eligibleSubtotal": zod.number().optional(),
+  "rejectionReason": zod.string().nullish()
+}).optional()
+})
+
+
+/**
+ * @summary Remove any applied coupon from the cart
+ */
+export const RemoveCouponResponse = zod.object({
+  "items": zod.array(zod.object({
+  "product": zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "brand": zod.string(),
+  "price": zod.number(),
+  "originalPrice": zod.number().nullish(),
+  "discountPct": zod.number().nullish(),
+  "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
+  "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
+  "rating": zod.number(),
+  "reviewCount": zod.number(),
+  "inStock": zod.boolean(),
+  "stockCount": zod.number().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
+  "isFeatured": zod.boolean().optional(),
+  "isDeal": zod.boolean().optional()
+}),
+  "quantity": zod.number()
+})),
+  "subtotal": zod.number(),
+  "productDiscountAmount": zod.number().optional(),
+  "discount": zod.number(),
+  "deliveryFee": zod.number(),
+  "total": zod.number(),
+  "couponApplied": zod.string().nullable(),
+  "couponInfo": zod.object({
+  "code": zod.string().optional(),
+  "campaignName": zod.string().optional(),
+  "discountType": zod.enum(['percent', 'fixed']).optional(),
+  "discountValue": zod.number().optional(),
+  "appliedDiscount": zod.number().optional(),
+  "eligibleSubtotal": zod.number().optional(),
+  "rejectionReason": zod.string().nullish()
+}).optional()
+})
+
+
+/**
+ * @summary Validate a coupon code against a cart total and return eligibility info
+ */
+export const ValidateCouponQueryParams = zod.object({
+  "code": zod.coerce.string(),
+  "cartTotal": zod.coerce.number().optional()
+})
+
+export const ValidateCouponResponse = zod.object({
+  "valid": zod.boolean(),
+  "code": zod.string(),
+  "couponInfo": zod.object({
+  "code": zod.string().optional(),
+  "campaignName": zod.string().optional(),
+  "discountType": zod.enum(['percent', 'fixed']).optional(),
+  "discountValue": zod.number().optional(),
+  "appliedDiscount": zod.number().optional(),
+  "eligibleSubtotal": zod.number().optional(),
+  "rejectionReason": zod.string().nullish()
+}).optional(),
+  "message": zod.string().optional()
+})
+
+
+/**
+ * @summary Build a compatible gaming PC recommendation from a brief
+ */
+export const buildGamingPcBodyNeedsStreamingDefault = false;
+export const buildGamingPcBodyIncludePeripheralsDefault = false;
+
+export const BuildGamingPcBody = zod.object({
+  "budget": zod.number().describe('Total budget in INR'),
+  "workload": zod.enum(['gaming', 'streaming', 'creator', 'workstation']),
+  "targetDisplay": zod.enum(['1080p60', '1080p144', '1440p144', '4k60']),
+  "needsStreaming": zod.boolean().default(buildGamingPcBodyNeedsStreamingDefault),
+  "includePeripherals": zod.boolean().default(buildGamingPcBodyIncludePeripheralsDefault),
+  "cpuBrand": zod.union([zod.literal('AMD'),zod.literal('Intel'),zod.literal(null)]).nullish(),
+  "gpuBrand": zod.union([zod.literal('AMD'),zod.literal('Nvidia'),zod.literal(null)]).nullish()
+})
+
+export const BuildGamingPcResponse = zod.object({
+  "isComplete": zod.boolean(),
+  "partialNote": zod.string().nullish(),
+  "components": zod.array(zod.object({
+  "componentKey": zod.string(),
+  "product": zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "brand": zod.string(),
+  "price": zod.number(),
+  "originalPrice": zod.number().nullish(),
+  "discountPct": zod.number().nullish(),
+  "category": zod.string(),
+  "department": zod.string().nullish(),
+  "componentType": zod.string().nullish(),
+  "externalId": zod.string().nullish(),
+  "sourceUrl": zod.string().nullish(),
+  "imageUrl": zod.string(),
+  "images": zod.string().nullish().describe('JSON array of image URLs'),
+  "rating": zod.number(),
+  "reviewCount": zod.number(),
+  "inStock": zod.boolean(),
+  "stockCount": zod.number().nullish(),
+  "specs": zod.string().nullish().describe('JSON object of product specifications'),
+  "isFeatured": zod.boolean().optional(),
+  "isDeal": zod.boolean().optional()
+}),
+  "reason": zod.string()
+})),
+  "totalPrice": zod.number(),
+  "estimatedPowerDraw": zod.number().optional(),
+  "compatibilityErrors": zod.array(zod.string()),
+  "budgetRemaining": zod.number()
 })
 
 

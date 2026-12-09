@@ -1,7 +1,7 @@
-import { GuardrailAgent } from '../../guardrail-agent.js';
-import { formatSelfCorrectionPrefix } from '../../self-correction-engine.js';
-import type { AgentResponse } from '../../types.js';
-import type { ChatbotStateType, ChatbotStateUpdate } from '../state.js';
+import { GuardrailAgent } from "../../guardrail-agent.js";
+import { formatSelfCorrectionPrefix } from "../../self-correction-engine.js";
+import type { AgentResponse } from "../../types.js";
+import type { ChatbotStateType, ChatbotStateUpdate } from "../state.js";
 
 const guardrail = new GuardrailAgent();
 
@@ -9,36 +9,44 @@ function buildContextualFallbackChips(message: string): string[] {
   const lower = message.toLowerCase();
 
   if (/tv|television|smart tv/.test(lower)) {
-    return ['Show me monitors', 'Show premium audio', "What's trending?"];
+    return ["Show me monitors", "Show premium audio", "What's trending?"];
   }
   if (/tablet|ipad/.test(lower)) {
-    return ['Show me ultrabook laptops', 'Show me premium phones'];
+    return ["Show me ultrabook laptops", "Show me premium phones"];
   }
   if (/return|refund|exchange/.test(lower)) {
-    return ['Show my orders', 'Track my delivery'];
+    return ["Show my orders", "Track my delivery"];
   }
   if (/compare|vs|versus/.test(lower)) {
-    return ['Compare iPhone 15 vs Samsung S24', 'Show best mobiles'];
+    return ["Compare iPhone 15 vs Samsung S24", "Show best mobiles"];
   }
   if (/mobile|phone/.test(lower)) {
-    return ['Help me pick a mobile', 'Show budget phones', 'Show premium phones'];
+    return [
+      "Help me pick a mobile",
+      "Show budget phones",
+      "Show premium phones",
+    ];
   }
   if (/laptop/.test(lower)) {
-    return ['Help me pick a laptop', 'Show budget laptops', 'Show gaming laptops'];
+    return [
+      "Help me pick a laptop",
+      "Show budget laptops",
+      "Show gaming laptops",
+    ];
   }
   if (/gaming|pc|build/.test(lower)) {
-    return ['Build a Gaming PC', 'Show gaming laptops'];
+    return ["Build a Gaming PC", "Show gaming laptops"];
   }
   if (/deal|offer|sale|discount/.test(lower)) {
-    return ['Show trending products', 'Show top picks for me'];
+    return ["Show trending products", "Show top picks for me"];
   }
 
   // Generic fallback chips
   return [
-    'Help me pick a mobile',
-    'Build a Gaming PC',
-    'Show Trending Products',
-    'My Orders',
+    "Help me pick a mobile",
+    "Build a Gaming PC",
+    "Show Trending Products",
+    "My Orders",
   ];
 }
 
@@ -54,7 +62,7 @@ export async function guardrailNode(
   };
 
   let response: AgentResponse = state.agentResponse ?? {
-    reply: 'I could not complete that request. Please try again.',
+    reply: "I could not complete that request. Please try again.",
     products: [],
     orders: [],
     userContext: null,
@@ -63,7 +71,11 @@ export async function guardrailNode(
   // Update checkpoint metadata
   response.checkpoint = {
     ...(state.checkpoint ?? { version: 1 }),
-    activeAgent: state.parsedIntent?.intent ?? state.currentAgent ?? null,
+    ...(response.checkpoint ?? {}),
+    activeAgent:
+      response.checkpoint && "activeAgent" in response.checkpoint
+        ? response.checkpoint.activeAgent
+        : (state.parsedIntent?.intent ?? state.currentAgent ?? null),
     persona: state.persona ?? state.checkpoint?.persona ?? null,
     personalizationEnabled: state.checkpoint?.personalizationEnabled ?? false,
   };
@@ -72,9 +84,9 @@ export async function guardrailNode(
   if (state.correctionDetected && response.reply) {
     const prefix = formatSelfCorrectionPrefix({
       isCorrection: true,
-      correctionType: (state.correctionType as any) ?? 'general',
+      correctionType: (state.correctionType as any) ?? "general",
     });
-    if (!response.reply.startsWith('💡')) {
+    if (!response.reply.startsWith("💡")) {
       response.reply = prefix + response.reply;
     }
   }
@@ -86,10 +98,10 @@ export async function guardrailNode(
     !response.requiresLogin
   ) {
     console.warn(
-      '[LangGraph:GuardrailNode] Empty response detected — injecting recovery guidance',
+      "[LangGraph:GuardrailNode] Empty response detected — injecting recovery guidance",
     );
     response.reply =
-      (response.reply || '') +
+      (response.reply || "") +
       `\n\nI may not have fully understood your request. Let me help you navigate:\n\n` +
       `Could you clarify what you're looking for? For example:\n` +
       `• **"Help me pick a mobile under ₹20,000"**\n` +
@@ -102,12 +114,12 @@ export async function guardrailNode(
   if (response.products?.length && !response.explanation) {
     response.explanation = {
       why: [
-        'These items match the request using the product catalog and current availability.',
+        "These items match the request using the product catalog and current availability.",
       ],
       tradeoffs: [
-        'You can ask for a different budget, brand, or sorting preference and I will re-rank them.',
+        "You can ask for a different budget, brand, or sorting preference and I will re-rank them.",
       ],
-      source: 'catalog',
+      source: "catalog",
     };
   }
 

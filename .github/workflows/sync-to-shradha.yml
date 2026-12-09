@@ -7,6 +7,7 @@ on:
 
 jobs:
   sync:
+    if: ${{ github.repository == 'inkxe-shradha/ECommerce-Design-Suite' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Inkxe repo
@@ -16,14 +17,21 @@ jobs:
           fetch-depth: 0
 
       - name: Push changes to Shradha repo (PR branch)
+        env:
+          GH_TOKEN: ${{ secrets.SHRADHA_TOKEN }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::SHRADHA_TOKEN is not configured in the Inkxe repository."
+            exit 1
+          fi
+
+          gh auth setup-git
           git config user.name "GitHub Action"
           git config user.email "actions@github.com"
-          git config --global --unset-all http.https://github.com/.extraheader || true
-          git remote add shradha https://x-access-token:${{ secrets.SHRADHA_TOKEN }}@github.com/shradha-praharaj/ecommerce-design-suite.git
-          BRANCH="sync-$(date +%Y%m%d%H%M%S)"
-          git checkout -b $BRANCH
-          git push shradha $BRANCH --force
+          git remote add shradha https://github.com/shradha-praharaj/ecommerce-design-suite.git
+          BRANCH="sync-${GITHUB_SHA:0:7}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git switch -c "$BRANCH"
+          git push shradha "$BRANCH"
           echo "SYNC_BRANCH=$BRANCH" >> "$GITHUB_ENV"
 
       - name: Create Pull Request

@@ -5,8 +5,10 @@
  * ShopNow Electronics API
  * OpenAPI spec version: 0.1.0
  */
+import type { CategoryInfoSubcategoriesItem } from './categoryInfoSubcategoriesItem';
 
 export interface CategoryInfo {
   name: string;
   count: number;
+  subcategories?: CategoryInfoSubcategoriesItem[];
 }

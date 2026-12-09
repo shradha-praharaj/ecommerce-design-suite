@@ -5,7 +5,21 @@
  * ShopNow Electronics API
  * OpenAPI spec version: 0.1.0
  */
+import type { AIChatResponseCheckpoint } from './aIChatResponseCheckpoint';
+import type { ComplaintWorkflow } from './complaintWorkflow';
+import type { Order } from './order';
+import type { Product } from './product';
 
 export interface AIChatResponse {
-  response: string;
+  reply: string;
+  products: Product[];
+  orders: Order[];
+  requiresLogin?: boolean;
+  requiresHumanReview?: boolean;
+  manualSearchMode?: boolean;
+  followUp?: string[];
+  complaintWorkflow?: ComplaintWorkflow;
+  conversationId?: number;
+  checkpoint?: AIChatResponseCheckpoint;
+  response?: string;
 }
