@@ -19,13 +19,29 @@ export interface Product {
   /** @nullable */
   discountPct?: number | null;
   category: string;
+  /** @nullable */
+  department?: string | null;
+  /** @nullable */
+  componentType?: string | null;
+  /** @nullable */
+  externalId?: string | null;
+  /** @nullable */
+  sourceUrl?: string | null;
   imageUrl: string;
+  /**
+     * JSON array of image URLs
+     * @nullable
+     */
+  images?: string | null;
   rating: number;
   reviewCount: number;
   inStock: boolean;
   /** @nullable */
   stockCount?: number | null;
-  /** @nullable */
+  /**
+     * JSON object of product specifications
+     * @nullable
+     */
   specs?: string | null;
   isFeatured?: boolean;
   isDeal?: boolean;
@@ -75,14 +91,35 @@ export interface CartItem {
   quantity: number;
 }
 
+export type AppliedCouponInfoDiscountType = typeof AppliedCouponInfoDiscountType[keyof typeof AppliedCouponInfoDiscountType];
+
+
+export const AppliedCouponInfoDiscountType = {
+  percent: 'percent',
+  fixed: 'fixed',
+} as const;
+
+export interface AppliedCouponInfo {
+  code?: string;
+  campaignName?: string;
+  discountType?: AppliedCouponInfoDiscountType;
+  discountValue?: number;
+  appliedDiscount?: number;
+  eligibleSubtotal?: number;
+  /** @nullable */
+  rejectionReason?: string | null;
+}
+
 export interface Cart {
   items: CartItem[];
   subtotal: number;
+  productDiscountAmount?: number;
   discount: number;
   deliveryFee: number;
   total: number;
   /** @nullable */
   couponApplied: string | null;
+  couponInfo?: AppliedCouponInfo;
 }
 
 export interface CartItemInput {
@@ -131,6 +168,8 @@ export type CheckoutInputPayment = {
 export interface CheckoutInput {
   address: CheckoutInputAddress;
   payment: CheckoutInputPayment;
+  /** Optional coupon code to apply at checkout */
+  couponCode?: string;
 }
 
 export interface OrderSuccess {
@@ -159,10 +198,186 @@ export type AIChatInputHistoryItem = {
 export interface AIChatInput {
   message: string;
   history?: AIChatInputHistoryItem[];
+  conversationId?: number;
+  clientMessageId?: string;
+  personalizationEnabled?: boolean;
+}
+
+export type AIChatResponseCheckpoint = { [key: string]: unknown };
+
+export type ComplaintWorkflowStage = typeof ComplaintWorkflowStage[keyof typeof ComplaintWorkflowStage];
+
+
+export const ComplaintWorkflowStage = {
+  analysis: 'analysis',
+  verification: 'verification',
+  eligibility: 'eligibility',
+  inventory: 'inventory',
+  recommendation: 'recommendation',
+  confirmation: 'confirmation',
+  created: 'created',
+  cancelled: 'cancelled',
+  ineligible: 'ineligible',
+} as const;
+
+export type ComplaintType = typeof ComplaintType[keyof typeof ComplaintType];
+
+
+export const ComplaintType = {
+  DAMAGED_PRODUCT: 'DAMAGED_PRODUCT',
+  WRONG_PRODUCT: 'WRONG_PRODUCT',
+  MISSING_ITEM: 'MISSING_ITEM',
+  DELAYED_DELIVERY: 'DELAYED_DELIVERY',
+  DEFECTIVE_PRODUCT: 'DEFECTIVE_PRODUCT',
+  REFUND_REQUEST: 'REFUND_REQUEST',
+  REPLACEMENT_REQUEST: 'REPLACEMENT_REQUEST',
+} as const;
+
+export type ComplaintResolution = typeof ComplaintResolution[keyof typeof ComplaintResolution];
+
+
+export const ComplaintResolution = {
+  REPLACEMENT: 'REPLACEMENT',
+  REFUND: 'REFUND',
+  HUMAN_REVIEW: 'HUMAN_REVIEW',
+  ADDITIONAL_INFORMATION: 'ADDITIONAL_INFORMATION',
+  INELIGIBLE: 'INELIGIBLE',
+} as const;
+
+export type ComplaintStatus = typeof ComplaintStatus[keyof typeof ComplaintStatus];
+
+
+export const ComplaintStatus = {
+  OPEN: 'OPEN',
+  AWAITING_INFORMATION: 'AWAITING_INFORMATION',
+  AWAITING_CONFIRMATION: 'AWAITING_CONFIRMATION',
+  PENDING_REVIEW: 'PENDING_REVIEW',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  RESOLVED: 'RESOLVED',
+  CANCELLED: 'CANCELLED',
+} as const;
+
+export type ComplaintWorkflowItem = {
+  orderItemId: number;
+  productId: number;
+  name: string;
+  /** @nullable */
+  imageUrl?: string | null;
+  quantity: number;
+};
+
+export type ComplaintWorkflowEligibility = {
+  eligible: boolean;
+  reason: string;
+  demoPolicy: string;
+};
+
+export type ComplaintWorkflowInventory = {
+  available: boolean;
+  /** @nullable */
+  stockCount: number | null;
+};
+
+export type ComplaintWorkflowRecommendation = {
+  resolution: ComplaintResolution;
+  reason: string;
+  requiresHumanReview: boolean;
+};
+
+export interface ComplaintWorkflow {
+  stage: ComplaintWorkflowStage;
+  /**
+     * @minimum 1
+     * @maximum 8
+     */
+  currentStep: number;
+  complaintType?: ComplaintType;
+  orderId?: number;
+  item?: ComplaintWorkflowItem;
+  eligibility?: ComplaintWorkflowEligibility;
+  inventory?: ComplaintWorkflowInventory;
+  recommendation?: ComplaintWorkflowRecommendation;
+  reference?: string;
+  status?: ComplaintStatus;
 }
 
 export interface AIChatResponse {
-  response: string;
+  reply: string;
+  products: Product[];
+  orders: Order[];
+  requiresLogin?: boolean;
+  requiresHumanReview?: boolean;
+  manualSearchMode?: boolean;
+  followUp?: string[];
+  complaintWorkflow?: ComplaintWorkflow;
+  conversationId?: number;
+  checkpoint?: AIChatResponseCheckpoint;
+  response?: string;
+}
+
+export interface CreateComplaintInput {
+  /** @minimum 1 */
+  orderId: number;
+  /** @minimum 1 */
+  orderItemId: number;
+  complaintType: ComplaintType;
+  /**
+     * @minLength 10
+     * @maxLength 2000
+     */
+  description: string;
+  requestedResolution: ComplaintResolution;
+}
+
+export type ComplaintPolicyEvaluation = { [key: string]: unknown };
+
+/**
+ * @nullable
+ */
+export type ComplaintResolutionDetails = { [key: string]: unknown } | null;
+
+export interface Complaint {
+  id: number;
+  reference: string;
+  orderId: number;
+  orderItemId: number;
+  complaintType: ComplaintType;
+  description: string;
+  requestedResolution: ComplaintResolution;
+  recommendedResolution: ComplaintResolution;
+  status: ComplaintStatus;
+  policyEvaluation: ComplaintPolicyEvaluation;
+  /** @nullable */
+  resolutionDetails?: ComplaintResolutionDetails;
+  createdAt: string;
+  updatedAt: string;
+  /** @nullable */
+  resolvedAt?: string | null;
+}
+
+export interface AIConversation {
+  id: number;
+  userId: number;
+  /** @nullable */
+  title?: string | null;
+  personalizationEnabled?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AIConversationMemoryHistoryItem = {
+  role: string;
+  content: string;
+};
+
+export type AIConversationMemoryCheckpoint = { [key: string]: unknown };
+
+export interface AIConversationMemory {
+  conversationId: number;
+  history: AIConversationMemoryHistoryItem[];
+  checkpoint?: AIConversationMemoryCheckpoint;
+  personalizationEnabled: boolean;
 }
 
 export interface ProductSearchResult {
@@ -172,9 +387,94 @@ export interface ProductSearchResult {
   totalPages: number;
 }
 
+export type CategoryInfoSubcategoriesItem = {
+  name?: string;
+  count?: number;
+};
+
 export interface CategoryInfo {
   name: string;
   count: number;
+  subcategories?: CategoryInfoSubcategoriesItem[];
+}
+
+export interface CouponValidateResponse {
+  valid: boolean;
+  code: string;
+  couponInfo?: AppliedCouponInfo;
+  message?: string;
+}
+
+export type BuildBriefInputWorkload = typeof BuildBriefInputWorkload[keyof typeof BuildBriefInputWorkload];
+
+
+export const BuildBriefInputWorkload = {
+  gaming: 'gaming',
+  streaming: 'streaming',
+  creator: 'creator',
+  workstation: 'workstation',
+} as const;
+
+export type BuildBriefInputTargetDisplay = typeof BuildBriefInputTargetDisplay[keyof typeof BuildBriefInputTargetDisplay];
+
+
+export const BuildBriefInputTargetDisplay = {
+  '1080p60': '1080p60',
+  '1080p144': '1080p144',
+  '1440p144': '1440p144',
+  '4k60': '4k60',
+} as const;
+
+/**
+ * @nullable
+ */
+export type BuildBriefInputCpuBrand = typeof BuildBriefInputCpuBrand[keyof typeof BuildBriefInputCpuBrand] | null;
+
+
+export const BuildBriefInputCpuBrand = {
+  AMD: 'AMD',
+  Intel: 'Intel',
+} as const;
+
+/**
+ * @nullable
+ */
+export type BuildBriefInputGpuBrand = typeof BuildBriefInputGpuBrand[keyof typeof BuildBriefInputGpuBrand] | null;
+
+
+export const BuildBriefInputGpuBrand = {
+  AMD: 'AMD',
+  Nvidia: 'Nvidia',
+} as const;
+
+export interface BuildBriefInput {
+  /** Total budget in INR */
+  budget: number;
+  workload: BuildBriefInputWorkload;
+  targetDisplay: BuildBriefInputTargetDisplay;
+  needsStreaming?: boolean;
+  includePeripherals?: boolean;
+  /** @nullable */
+  cpuBrand?: BuildBriefInputCpuBrand;
+  /** @nullable */
+  gpuBrand?: BuildBriefInputGpuBrand;
+}
+
+export interface BuildResultComponent {
+  componentKey: string;
+  product: Product;
+  reason: string;
+}
+
+export interface BuildResult {
+  isComplete: boolean;
+  /** @nullable */
+  partialNote?: string | null;
+  components: BuildResultComponent[];
+  totalPrice: number;
+  estimatedPowerDraw?: number;
+  compatibilityErrors: string[];
+  budgetRemaining: number;
 }
 
 export type ListProductsParams = {
@@ -189,6 +489,14 @@ export type SearchProductsParams = {
  */
 q?: string;
 category?: string;
+/**
+ * Filter by department, e.g. Gaming
+ */
+department?: string;
+/**
+ * Filter by component type, e.g. Processor
+ */
+componentType?: string;
 minPrice?: number;
 maxPrice?: number;
 inStock?: boolean;
@@ -213,5 +521,14 @@ export type GetHomepageRecommendationsParams = {
  * @nullable
  */
 userId?: number | null;
+};
+
+export type ApplyCouponBody = {
+  couponCode: string;
+};
+
+export type ValidateCouponParams = {
+code: string;
+cartTotal?: number;
 };
 

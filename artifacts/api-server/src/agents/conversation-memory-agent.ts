@@ -3,16 +3,20 @@ import {
   chatConversationsTable,
   chatMessagesTable,
   db,
-} from '@workspace/db';
-import { and, desc, eq, sql } from 'drizzle-orm';
-import type { ConversationCheckpoint } from './types.js';
-import { privacyGuard } from './privacy-guard.js';
+} from "@workspace/db";
+import { and, desc, eq, sql } from "drizzle-orm";
+import type { ConversationCheckpoint } from "./types.js";
+import { privacyGuard } from "./privacy-guard.js";
 
 const MAX_RESTORED_MESSAGES = 24;
 
 export interface ConversationMemory {
   conversationId: number;
-  history: Array<{ role: string; content: string }>;
+  history: Array<{
+    role: string;
+    content: string;
+    responseData?: unknown;
+  }>;
   checkpoint?: ConversationCheckpoint;
   personalizationEnabled: boolean;
 }
@@ -20,10 +24,10 @@ export interface ConversationMemory {
 function normalizeCheckpoint(
   value: unknown,
 ): ConversationCheckpoint | undefined {
-  if (!value || typeof value !== 'object') return undefined;
+  if (!value || typeof value !== "object") return undefined;
   const state = value as Partial<ConversationCheckpoint>;
   return {
-    version: typeof state.version === 'number' ? state.version : 1,
+    version: typeof state.version === "number" ? state.version : 1,
     activeAgent: state.activeAgent ?? null,
     category: state.category ?? null,
     goal: state.goal ?? null,
@@ -34,9 +38,10 @@ function normalizeCheckpoint(
     budgetMax: state.budgetMax ?? null,
     answers: state.answers ?? {},
     nextQuestion: state.nextQuestion ?? null,
+    complaint: state.complaint,
     personalizationEnabled: state.personalizationEnabled !== false,
     correctionRevision:
-      typeof state.correctionRevision === 'number'
+      typeof state.correctionRevision === "number"
         ? state.correctionRevision
         : 0,
   };
@@ -65,7 +70,7 @@ export class ConversationMemoryAgent {
           .then(([created]) => created);
 
     if (!conversation) {
-      throw new Error('Conversation not found');
+      throw new Error("Conversation not found");
     }
 
     if (
@@ -84,6 +89,7 @@ export class ConversationMemoryAgent {
         .select({
           role: chatMessagesTable.role,
           content: chatMessagesTable.content,
+          responseData: chatMessagesTable.responseData,
         })
         .from(chatMessagesTable)
         .where(eq(chatMessagesTable.conversationId, conversation.id))
@@ -125,7 +131,7 @@ export class ConversationMemoryAgent {
           eq(chatConversationsTable.userId, input.userId),
         ),
       });
-      if (!conversation) throw new Error('Conversation not found');
+      if (!conversation) throw new Error("Conversation not found");
 
       if (input.clientMessageId) {
         const existing = await tx.query.chatMessagesTable.findFirst({
@@ -147,22 +153,23 @@ export class ConversationMemoryAgent {
 
       const redactedUserMessage = privacyGuard.redactPII(input.userMessage);
       const rawAssistantContent =
-        typeof input.assistantResponse === 'object' && input.assistantResponse
-          ? String((input.assistantResponse as { reply?: unknown }).reply ?? '')
+        typeof input.assistantResponse === "object" && input.assistantResponse
+          ? String((input.assistantResponse as { reply?: unknown }).reply ?? "")
           : String(input.assistantResponse);
-      const redactedAssistantContent = privacyGuard.redactPII(rawAssistantContent);
+      const redactedAssistantContent =
+        privacyGuard.redactPII(rawAssistantContent);
 
       await tx.insert(chatMessagesTable).values([
         {
           conversationId: input.conversationId,
-          role: 'user',
+          role: "user",
           content: redactedUserMessage,
           sequence,
           clientMessageId: input.clientMessageId,
         },
         {
           conversationId: input.conversationId,
-          role: 'assistant',
+          role: "assistant",
           content: redactedAssistantContent,
           responseData: input.assistantResponse,
           sequence: sequence + 1,
@@ -197,7 +204,7 @@ export class ConversationMemoryAgent {
         eq(chatMessagesTable.clientMessageId, input.clientMessageId),
       ),
     });
-    if (!message || message.role !== 'user') return null;
+    if (!message || message.role !== "user") return null;
 
     const conversation = await db.query.chatConversationsTable.findFirst({
       where: and(
@@ -205,7 +212,7 @@ export class ConversationMemoryAgent {
         eq(chatConversationsTable.userId, input.userId),
       ),
     });
-    if (!conversation) throw new Error('Conversation not found');
+    if (!conversation) throw new Error("Conversation not found");
 
     const assistant = await db
       .select({ responseData: chatMessagesTable.responseData })
@@ -218,7 +225,7 @@ export class ConversationMemoryAgent {
       )
       .limit(1);
     const responseData = assistant[0]?.responseData;
-    return responseData && typeof responseData === 'object'
+    return responseData && typeof responseData === "object"
       ? (responseData as Record<string, unknown>)
       : null;
   }
@@ -249,7 +256,7 @@ export class ConversationMemoryAgent {
       )
       .limit(1);
     const match = matches[0];
-    if (!match || match.role !== 'user') {
+    if (!match || match.role !== "user") {
       return null;
     }
 
@@ -265,7 +272,7 @@ export class ConversationMemoryAgent {
       .limit(1);
 
     const responseData = assistant[0]?.responseData;
-    if (!responseData || typeof responseData !== 'object') {
+    if (!responseData || typeof responseData !== "object") {
       return null;
     }
 

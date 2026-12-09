@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useMutation } from '@tanstack/react-query';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Sparkles,
   X,
@@ -22,16 +22,21 @@ import {
   MicOff,
   ShieldCheck,
   ShieldOff,
-} from 'lucide-react';
-import { useAddToCart, getGetCartQueryKey } from '@workspace/api-client-react';
-import { useQueryClient } from '@tanstack/react-query';
-import { useUser } from '../context/UserContext';
-import { Link, useLocation } from 'wouter';
-import { MarkdownMessage } from './MarkdownMessage';
+} from "lucide-react";
+import {
+  useAddToCart,
+  getGetCartQueryKey,
+  type ComplaintWorkflow,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useUser } from "../context/UserContext";
+import { Link, useLocation } from "wouter";
+import { MarkdownMessage } from "./MarkdownMessage";
+import { ComplaintWorkflowCard } from "./ComplaintWorkflowCard";
 import {
   onProductImageError,
   resolveProductImageSrc,
-} from '../lib/product-image';
+} from "../lib/product-image";
 
 interface OrderInfo {
   id: number;
@@ -62,7 +67,7 @@ interface CompareData {
 }
 
 interface Message {
-  role: 'user' | 'ai';
+  role: "user" | "ai";
   text: string;
   products?: any[];
   orders?: OrderInfo[];
@@ -70,6 +75,7 @@ interface Message {
   requiresHumanReview?: boolean;
   manualSearchMode?: boolean;
   followUp?: string[];
+  complaintWorkflow?: ComplaintWorkflow;
   compareData?: CompareData;
   explanation?: {
     why: string[];
@@ -78,49 +84,54 @@ interface Message {
 }
 
 const QUICK_ACTIONS = [
-  { icon: Package, label: 'My Orders', query: 'Show my recent orders' },
-  { icon: MapPin, label: 'My Address', query: "What's my delivery address?" },
+  { icon: Package, label: "My Orders", query: "Show my recent orders" },
+  {
+    icon: ShieldCheck,
+    label: "Report Issue",
+    query: "My order arrived damaged. I want a replacement.",
+  },
+  { icon: MapPin, label: "My Address", query: "What's my delivery address?" },
   {
     icon: Star,
-    label: 'Top Picks',
-    query: 'Show me top picks based on my interests',
+    label: "Top Picks",
+    query: "Show me top picks based on my interests",
   },
   {
     icon: ShoppingCart,
-    label: 'Deals Today',
-    query: 'Show me the best deals today',
+    label: "Deals Today",
+    query: "Show me the best deals today",
   },
 ];
 
-const CHAT_STORAGE_KEY = 'shopnow_ai_chat';
-const CHAT_CONVERSATION_KEY = 'shopnow_ai_conversation_id';
+const CHAT_STORAGE_KEY = "shopnow_ai_chat";
+const CHAT_CONVERSATION_KEY = "shopnow_ai_conversation_id";
 const PRODUCT_MARKDOWN_LINK =
   /\[!\[[^\]]*]\([^)]+\)]\([^)]*\/product\/\d+\)\s*\[[\s\S]*?]\([^)]*\/product\/\d+\)\s*/g;
 
 function removeProductMarkdownLinks(content: string): string {
-  return content.replace(PRODUCT_MARKDOWN_LINK, '').trim();
+  return content.replace(PRODUCT_MARKDOWN_LINK, "").trim();
 }
 
 function getProductSpecSummary(product: any): string {
-  if (!product.specs) return product.brand ? `Brand: ${product.brand}` : '';
+  if (!product.specs) return product.brand ? `Brand: ${product.brand}` : "";
   try {
     const parsed =
-      typeof product.specs === 'string'
+      typeof product.specs === "string"
         ? JSON.parse(product.specs)
         : product.specs;
-    if (typeof parsed === 'object' && parsed !== null) {
+    if (typeof parsed === "object" && parsed !== null) {
       const keys = [
-        'processor',
-        'cpu',
-        'ram',
-        'memory',
-        'storage',
-        'graphics',
-        'gpu',
-        'display',
-        'screen',
-        'camera',
-        'battery',
+        "processor",
+        "cpu",
+        "ram",
+        "memory",
+        "storage",
+        "graphics",
+        "gpu",
+        "display",
+        "screen",
+        "camera",
+        "battery",
       ];
       const found: string[] = [];
       for (const k of keys) {
@@ -132,18 +143,18 @@ function getProductSpecSummary(product: any): string {
           if (found.length >= 2) break;
         }
       }
-      if (found.length > 0) return found.join(' • ');
+      if (found.length > 0) return found.join(" • ");
       const entries = Object.entries(parsed)
         .slice(0, 2)
         .map(([, v]) => String(v));
-      return entries.join(' • ');
+      return entries.join(" • ");
     }
   } catch {}
-  return product.brand ? `Brand: ${product.brand}` : '';
+  return product.brand ? `Brand: ${product.brand}` : "";
 }
 
 function createClientMessageId(): string {
-  return typeof crypto.randomUUID === 'function'
+  return typeof crypto.randomUUID === "function"
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
@@ -167,20 +178,20 @@ function persistChat(messages: Message[], hasOpened: boolean) {
 
 function getAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    "Content-Type": "application/json",
   };
-  const token = localStorage.getItem('shopnow_auth_token');
+  const token = localStorage.getItem("shopnow_auth_token");
   if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+    headers["Authorization"] = `Bearer ${token}`;
   }
   return headers;
 }
 
 interface AIChatbotProps {
-  variant?: 'header' | 'floating';
+  variant?: "header" | "floating";
 }
 
-export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
+export function AIChatbot({ variant = "header" }: AIChatbotProps) {
   const { isLoggedIn, userName, isLoading: isAuthLoading } = useUser();
   const queryClient = useQueryClient();
   const addToCart = useAddToCart();
@@ -199,7 +210,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
   const [isHydrating, setIsHydrating] = useState(false);
   const [personalizationEnabled, setPersonalizationEnabled] = useState(false);
   const [manualSearchMode, setManualSearchMode] = useState(false);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState("");
   const [hasOpened, setHasOpened] = useState(persisted.current.hasOpened);
   const [selectedCartProducts, setSelectedCartProducts] = useState<any[]>([]);
   const [compareProducts, setCompareProducts] = useState<any[]>([]);
@@ -209,7 +220,9 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
   const [pendingRecommendContext, setPendingRecommendContext] =
     useState<CompareData | null>(null);
   // Context-switch guard: holds a deferred message when user has unsaved cart items
-  const [pendingContextSwitch, setPendingContextSwitch] = useState<string | null>(null);
+  const [pendingContextSwitch, setPendingContextSwitch] = useState<
+    string | null
+  >(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -228,10 +241,10 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
       const recognition = new SpeechRecognition();
       recognition.continuous = false;
       recognition.interimResults = true;
-      recognition.lang = 'en-IN'; // Native support for Indian English dialect & tech numbers
+      recognition.lang = "en-IN"; // Native support for Indian English dialect & tech numbers
 
       recognition.onresult = (event: any) => {
-        let currentTranscript = '';
+        let currentTranscript = "";
         for (let i = event.resultIndex; i < event.results.length; i++) {
           currentTranscript += event.results[i][0].transcript;
         }
@@ -239,7 +252,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
       };
 
       recognition.onerror = (event: any) => {
-        console.warn('[AIChatbot] Speech recognition error:', event.error);
+        console.warn("[AIChatbot] Speech recognition error:", event.error);
         setIsListening(false);
       };
 
@@ -262,7 +275,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
         recognitionRef.current.start();
         setIsListening(true);
       } catch (err) {
-        console.error('[AIChatbot] Failed to start speech recognition:', err);
+        console.error("[AIChatbot] Failed to start speech recognition:", err);
       }
     }
   };
@@ -281,9 +294,9 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
       try {
         let activeId = conversationId;
         if (!activeId) {
-          const listResponse = await fetch('/api/ai/conversations', {
+          const listResponse = await fetch("/api/ai/conversations", {
             headers: getAuthHeaders(),
-            credentials: 'include',
+            credentials: "include",
           });
           if (listResponse.ok) {
             const conversations = await listResponse.json();
@@ -298,7 +311,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
 
         const response = await fetch(`/api/ai/conversations/${activeId}`, {
           headers: getAuthHeaders(),
-          credentials: 'include',
+          credentials: "include",
         });
         if (!response.ok) {
           localStorage.removeItem(CHAT_CONVERSATION_KEY);
@@ -311,10 +324,41 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
           localStorage.setItem(CHAT_CONVERSATION_KEY, String(activeId));
           setMessages(
             (memory.history || []).map(
-              (item: { role: string; content: string }) => ({
-                role: item.role === 'user' ? 'user' : 'ai',
-                text: item.content,
-              }),
+              (item: {
+                role: string;
+                content: string;
+                responseData?: Record<string, unknown>;
+              }) => {
+                const response =
+                  item.responseData &&
+                  typeof item.responseData === "object" &&
+                  !Array.isArray(item.responseData)
+                    ? item.responseData
+                    : {};
+                return {
+                  role: item.role === "user" ? "user" : "ai",
+                  text: item.content,
+                  products: Array.isArray(response.products)
+                    ? response.products
+                    : undefined,
+                  orders: Array.isArray(response.orders)
+                    ? response.orders
+                    : undefined,
+                  requiresLogin:
+                    typeof response.requiresLogin === "boolean"
+                      ? response.requiresLogin
+                      : undefined,
+                  requiresHumanReview:
+                    typeof response.requiresHumanReview === "boolean"
+                      ? response.requiresHumanReview
+                      : undefined,
+                  followUp: Array.isArray(response.followUp)
+                    ? response.followUp
+                    : undefined,
+                  complaintWorkflow: response.complaintWorkflow as
+                    ComplaintWorkflow | undefined,
+                };
+              },
             ),
           );
           setHasOpened((memory.history || []).length > 0);
@@ -367,13 +411,13 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
     mutationFn: async (message: string) => {
       const clientMessageId = createClientMessageId();
       const history = messages.slice(-6).map((m) => ({
-        role: m.role === 'ai' ? 'assistant' : 'user',
+        role: m.role === "ai" ? "assistant" : "user",
         content: m.text,
       }));
       const res = await fetch(`/api/ai/chat`, {
-        method: 'POST',
+        method: "POST",
         headers: getAuthHeaders(),
-        credentials: 'include',
+        credentials: "include",
         body: JSON.stringify({
           message,
           history,
@@ -382,7 +426,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
           personalizationEnabled: isLoggedIn && personalizationEnabled,
         }),
       });
-      if (!res.ok) throw new Error('Failed to chat');
+      if (!res.ok) throw new Error("Failed to chat");
       return res.json();
     },
     onSuccess: (data) => {
@@ -396,7 +440,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
       // Invalidate and refetch cart cache immediately so UI header badge, cart drawer & cart page update in real-time
       queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
       queryClient.refetchQueries({ queryKey: getGetCartQueryKey() });
-      if (typeof data.manualSearchMode === 'boolean') {
+      if (typeof data.manualSearchMode === "boolean") {
         setManualSearchMode(data.manualSearchMode);
       }
 
@@ -416,8 +460,8 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
               if (match) {
                 return {
                   id: parseInt(match[1]),
-                  products: match[2].split(',').map((s: string) => s.trim()),
-                  totalAmount: match[3].replace(/,/g, ''),
+                  products: match[2].split(",").map((s: string) => s.trim()),
+                  totalAmount: match[3].replace(/,/g, ""),
                   status: match[4],
                   createdAt: new Date().toISOString(),
                 };
@@ -430,7 +474,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
       setMessages((prev) => [
         ...prev,
         {
-          role: 'ai',
+          role: "ai",
           text: data.reply,
           products: data.products,
           orders,
@@ -438,6 +482,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
           requiresHumanReview: data.requiresHumanReview,
           manualSearchMode: data.manualSearchMode,
           followUp: data.followUp,
+          complaintWorkflow: data.complaintWorkflow,
           explanation: data.explanation,
         },
       ]);
@@ -446,8 +491,8 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
       setMessages((prev) => [
         ...prev,
         {
-          role: 'ai',
-          text: 'Sorry, I ran into an issue. Please try again in a moment.',
+          role: "ai",
+          text: "Sorry, I ran into an issue. Please try again in a moment.",
         },
       ]);
     },
@@ -458,7 +503,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
     if (chatContainerRef.current) {
       chatContainerRef.current.scrollTo({
         top: chatContainerRef.current.scrollHeight,
-        behavior: 'smooth',
+        behavior: "smooth",
       });
     }
   }, [messages, chatMutation.isPending]);
@@ -474,7 +519,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
       messages.length === 0
     ) {
       setHasOpened(true);
-      chatMutation.mutate('hi');
+      chatMutation.mutate("hi");
     }
     // Focus input when opened
     if (isOpen) {
@@ -492,13 +537,13 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
   // Escape key to close
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         if (isExpanded) setIsExpanded(false);
         else if (isOpen) setIsOpen(false);
       }
     };
-    document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
+    document.addEventListener("keydown", handleKey);
+    return () => document.removeEventListener("keydown", handleKey);
   }, [isOpen, isExpanded]);
 
   const handleCompare = async () => {
@@ -506,24 +551,24 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
     setMessages((prev) => [
       ...prev,
       {
-        role: 'user',
-        text: `Compare these ${productsToCompare.length} products: ${productsToCompare.map((p) => p.name).join(', ')}`,
+        role: "user",
+        text: `Compare these ${productsToCompare.length} products: ${productsToCompare.map((p) => p.name).join(", ")}`,
       },
     ]);
     setCompareLoading(true);
     try {
-      const res = await fetch('/api/ai/compare', {
-        method: 'POST',
+      const res = await fetch("/api/ai/compare", {
+        method: "POST",
         headers: getAuthHeaders(),
-        credentials: 'include',
+        credentials: "include",
         body: JSON.stringify({ products: productsToCompare }),
       });
       const data = await res.json();
       setMessages((prev) => [
         ...prev,
         {
-          role: 'ai',
-          text: data.summary || 'Here is the comparison:',
+          role: "ai",
+          text: data.summary || "Here is the comparison:",
           compareData: {
             products: productsToCompare,
             summary: data.summary,
@@ -536,8 +581,8 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
       setMessages((prev) => [
         ...prev,
         {
-          role: 'ai',
-          text: 'Sorry, I could not compare those products right now.',
+          role: "ai",
+          text: "Sorry, I could not compare those products right now.",
         },
       ]);
     } finally {
@@ -551,14 +596,14 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
     compareData: CompareData,
     userAnswer: string,
   ) => {
-    setMessages((prev) => [...prev, { role: 'user', text: userAnswer }]);
+    setMessages((prev) => [...prev, { role: "user", text: userAnswer }]);
     setPendingRecommendContext(null);
     setCompareLoading(true);
     try {
-      const res = await fetch('/api/ai/recommend', {
-        method: 'POST',
+      const res = await fetch("/api/ai/recommend", {
+        method: "POST",
         headers: getAuthHeaders(),
-        credentials: 'include',
+        credentials: "include",
         body: JSON.stringify({
           products: compareData.products,
           userAnswers: userAnswer,
@@ -570,8 +615,8 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
       setMessages((prev) => [
         ...prev,
         {
-          role: 'ai',
-          text: `🏆 My recommendation: **${bestProduct.name}**\n\n${rec.reason}${rec.alternativeNote ? `\n\n💡 ${rec.alternativeNote}` : ''}`,
+          role: "ai",
+          text: `🏆 My recommendation: **${bestProduct.name}**\n\n${rec.reason}${rec.alternativeNote ? `\n\n💡 ${rec.alternativeNote}` : ""}`,
           products: [bestProduct],
         },
       ]);
@@ -579,8 +624,8 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
       setMessages((prev) => [
         ...prev,
         {
-          role: 'ai',
-          text: 'Sorry, I could not generate a recommendation right now.',
+          role: "ai",
+          text: "Sorry, I could not generate a recommendation right now.",
         },
       ]);
     } finally {
@@ -602,7 +647,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
 
     // Discard pending cart selection, then proceed with the new query
     setSelectedCartProducts([]);
-    setMessages((prev) => [...prev, { role: 'user', text: deferredMsg }]);
+    setMessages((prev) => [...prev, { role: "user", text: deferredMsg }]);
     chatMutation.mutate(deferredMsg);
   };
 
@@ -617,7 +662,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
 
     if (!input.trim()) return;
     const userMsg = input.trim();
-    setInput('');
+    setInput("");
 
     if (manualSearchMode) {
       setIsOpen(false);
@@ -639,21 +684,21 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
       // Detect if the new message is a clearly different topic (not a cart/checkout action)
       const lower = userMsg.toLowerCase();
       const isCartAction =
-        lower.includes('add to cart') ||
-        lower.includes('checkout') ||
-        lower.includes('yes') ||
-        lower.includes('yeah') ||
-        lower.includes('sure') ||
-        lower.includes('okay') ||
-        lower.includes('ok') ||
-        lower.includes('proceed') ||
-        lower.includes('confirm') ||
-        lower.includes('buy') ||
-        lower.includes('purchase') ||
-        lower.includes('no') ||
-        lower.includes('nope') ||
-        lower.includes('skip') ||
-        lower.includes('cancel');
+        lower.includes("add to cart") ||
+        lower.includes("checkout") ||
+        lower.includes("yes") ||
+        lower.includes("yeah") ||
+        lower.includes("sure") ||
+        lower.includes("okay") ||
+        lower.includes("ok") ||
+        lower.includes("proceed") ||
+        lower.includes("confirm") ||
+        lower.includes("buy") ||
+        lower.includes("purchase") ||
+        lower.includes("no") ||
+        lower.includes("nope") ||
+        lower.includes("skip") ||
+        lower.includes("cancel");
 
       if (!isCartAction) {
         // Hold the new message and show a friendly confirmation prompt
@@ -662,14 +707,14 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
       }
     }
 
-    setMessages((prev) => [...prev, { role: 'user', text: userMsg }]);
+    setMessages((prev) => [...prev, { role: "user", text: userMsg }]);
     chatMutation.mutate(userMsg);
   };
 
   const handleQuickAction = (query: string) => {
     const lower = query.toLowerCase().trim();
 
-    if (manualSearchMode && !lower.includes('turn on ai suggestions')) {
+    if (manualSearchMode && !lower.includes("turn on ai suggestions")) {
       setIsOpen(false);
       setIsExpanded(false);
       setLocation(`/search?q=${encodeURIComponent(query)}`);
@@ -678,39 +723,39 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
 
     // Instant client-side navigation for action chips
     if (
-      lower.includes('go to cart') ||
-      lower.includes('view cart') ||
-      lower === 'cart' ||
-      lower === 'open cart'
+      lower.includes("go to cart") ||
+      lower.includes("view cart") ||
+      lower === "cart" ||
+      lower === "open cart"
     ) {
       queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
       queryClient.refetchQueries({ queryKey: getGetCartQueryKey() });
       setIsOpen(false);
       setIsExpanded(false);
-      setLocation('/cart');
+      setLocation("/cart");
       return;
     }
 
     if (
-      lower.includes('view all orders') ||
-      lower.includes('my orders') ||
-      lower.includes('view orders')
+      lower.includes("view all orders") ||
+      lower.includes("my orders") ||
+      lower.includes("view orders")
     ) {
       setIsOpen(false);
       setIsExpanded(false);
-      setLocation('/orders');
+      setLocation("/orders");
       return;
     }
 
-    if (lower.includes('go to checkout') || lower.includes('checkout')) {
+    if (lower.includes("go to checkout") || lower.includes("checkout")) {
       queryClient.invalidateQueries({ queryKey: getGetCartQueryKey() });
       setIsOpen(false);
       setIsExpanded(false);
-      setLocation('/checkout');
+      setLocation("/checkout");
       return;
     }
 
-    setMessages((prev) => [...prev, { role: 'user', text: query }]);
+    setMessages((prev) => [...prev, { role: "user", text: query }]);
     chatMutation.mutate(query);
   };
 
@@ -718,9 +763,9 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
     if (isLoggedIn && conversationId) {
       try {
         await fetch(`/api/ai/conversations/${conversationId}`, {
-          method: 'DELETE',
+          method: "DELETE",
           headers: getAuthHeaders(),
-          credentials: 'include',
+          credentials: "include",
         });
       } catch {}
       localStorage.removeItem(CHAT_CONVERSATION_KEY);
@@ -748,11 +793,11 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
       setSelectedCartProducts([]);
       setIsOpen(false);
       setIsExpanded(false);
-      setLocation('/cart');
+      setLocation("/cart");
     } catch {
       setMessages((prev) => [
         ...prev,
-        { role: 'ai', text: 'Please log in to add items to your cart.' },
+        { role: "ai", text: "Please log in to add items to your cart." },
       ]);
     }
   };
@@ -761,9 +806,9 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
     const oldConversationId = conversationId;
     if (isLoggedIn && oldConversationId) {
       void fetch(`/api/ai/conversations/${oldConversationId}`, {
-        method: 'DELETE',
+        method: "DELETE",
         headers: getAuthHeaders(),
-        credentials: 'include',
+        credentials: "include",
       });
       localStorage.removeItem(CHAT_CONVERSATION_KEY);
       setConversationId(null);
@@ -796,14 +841,14 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
     );
   };
 
-  const displayName = userName?.split(' ')[0] || '';
+  const displayName = userName?.split(" ")[0] || "";
 
   return (
     <>
       {/* Glowing AI trigger button */}
       <button
         onClick={handleOpen}
-        className={`${variant === 'floating' ? 'fixed bottom-5 right-4 z-40' : 'relative'} group flex items-center justify-center w-14 h-14 sm:w-11 sm:h-11 rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 transition-all shadow-[0_0_18px_rgba(79,70,229,0.5)] hover:shadow-[0_0_28px_rgba(79,70,229,0.8)] active:scale-95`}
+        className={`${variant === "floating" ? "fixed bottom-5 right-4 z-40" : "relative"} group flex items-center justify-center w-14 h-14 sm:w-11 sm:h-11 rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 transition-all shadow-[0_0_18px_rgba(79,70,229,0.5)] hover:shadow-[0_0_28px_rgba(79,70,229,0.8)] active:scale-95`}
         title="AI Assistant"
         aria-label="Open AI Assistant Chat"
       >
@@ -832,12 +877,12 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
             <motion.div
               className={`${
                 isExpanded
-                  ? 'fixed inset-2 sm:inset-4 md:inset-8 lg:inset-12 2xl:inset-20 z-100 rounded-2xl'
-                  : variant === 'floating'
-                    ? 'fixed bottom-22 right-3 z-50 w-[calc(100vw-1.5rem)] max-w-105 rounded-2xl'
-                    : 'absolute top-16 right-0 w-[min(calc(100vw-0.75rem),42rem)] sm:w-[min(calc(100vw-1rem),42rem)] max-w-90 sm:max-w-105 md:max-w-120 lg:max-w-130 2xl:max-w-150 rounded-2xl'
+                  ? "fixed inset-2 sm:inset-4 md:inset-8 lg:inset-12 2xl:inset-20 z-100 rounded-2xl"
+                  : variant === "floating"
+                    ? "fixed bottom-22 right-3 z-50 w-[calc(100vw-1.5rem)] max-w-105 rounded-2xl"
+                    : "absolute top-16 right-0 w-[min(calc(100vw-0.75rem),42rem)] sm:w-[min(calc(100vw-1rem),42rem)] max-w-90 sm:max-w-105 md:max-w-120 lg:max-w-130 2xl:max-w-150 rounded-2xl"
               } bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-2xl overflow-hidden z-50 flex flex-col`}
-              style={isExpanded ? undefined : { height: 'min(75vh, 640px)' }}
+              style={isExpanded ? undefined : { height: "min(75vh, 640px)" }}
               initial={
                 isExpanded
                   ? { opacity: 0, scale: 0.9 }
@@ -845,7 +890,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
               }
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.95 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+              transition={{ type: "spring", stiffness: 380, damping: 28 }}
               layout
             >
               {/* Header */}
@@ -870,13 +915,13 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                       className="hover:bg-white/20 min-h-9 min-w-9 px-2 rounded-md transition-colors flex items-center justify-center"
                       title={
                         personalizationEnabled
-                          ? 'Personalization on: using your account context'
-                          : 'Personalization off: using neutral recommendations'
+                          ? "Personalization on: using your account context"
+                          : "Personalization off: using neutral recommendations"
                       }
                       aria-label={
                         personalizationEnabled
-                          ? 'Turn personalization off'
-                          : 'Turn personalization on'
+                          ? "Turn personalization off"
+                          : "Turn personalization on"
                       }
                     >
                       {personalizationEnabled ? (
@@ -910,7 +955,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                   <button
                     onClick={() => setIsExpanded((v) => !v)}
                     className="hover:bg-white/20 min-h-9 min-w-9 px-2 rounded-md transition-colors flex items-center justify-center"
-                    title={isExpanded ? 'Minimize' : 'Expand'}
+                    title={isExpanded ? "Minimize" : "Expand"}
                   >
                     {isExpanded ? (
                       <Minimize2 size={14} />
@@ -924,6 +969,8 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                       setIsExpanded(false);
                     }}
                     className="hover:bg-white/20 min-h-9 min-w-9 px-2 rounded-md transition-colors flex items-center justify-center"
+                    aria-label="Close AI Assistant"
+                    title="Close AI Assistant"
                   >
                     <X size={18} />
                   </button>
@@ -979,11 +1026,11 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                 <AnimatePresence initial={false}>
                   {messages.map((msg, i) => {
                     const messageContent =
-                      msg.role === 'ai' && msg.products?.length
+                      msg.role === "ai" && msg.products?.length
                         ? removeProductMarkdownLinks(msg.text)
                         : msg.text;
                     const hasMessageBubble =
-                      msg.role === 'user' ||
+                      msg.role === "user" ||
                       Boolean(messageContent) ||
                       Boolean(msg.explanation) ||
                       Boolean(msg.requiresLogin);
@@ -991,31 +1038,31 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                     return (
                       <motion.div
                         key={i}
-                        className={`flex flex-col gap-2 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
+                        className={`flex flex-col gap-2 ${msg.role === "user" ? "items-end" : "items-start"}`}
                         initial={{ opacity: 0, y: 10, scale: 0.97 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         transition={{
-                          type: 'spring',
+                          type: "spring",
                           stiffness: 400,
                           damping: 30,
                         }}
                       >
                         {hasMessageBubble && (
                           <div
-                            className={`flex items-end gap-2 ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}
+                            className={`flex items-end gap-2 ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}
                           >
-                            {msg.role === 'user' && (
+                            {msg.role === "user" && (
                               <div className="mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-indigo-200 bg-indigo-100 text-[11px] font-bold text-indigo-700 dark:border-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200">
-                                {displayName.slice(0, 1).toUpperCase() || 'Y'}
+                                {displayName.slice(0, 1).toUpperCase() || "Y"}
                               </div>
                             )}
-                            {msg.role === 'ai' && (
+                            {msg.role === "ai" && (
                               <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 flex items-center justify-center shrink-0 mb-1">
                                 <Sparkles size={12} className="text-white" />
                               </div>
                             )}
                             <div className="max-w-[90%] sm:max-w-[85%] lg:max-w-[80%] 2xl:max-w-[75%]">
-                              {msg.role === 'user' ? (
+                              {msg.role === "user" ? (
                                 <div className="mb-1 pr-1 text-right text-[10px] font-semibold uppercase tracking-wide text-neutral-400 dark:text-neutral-500">
                                   You
                                 </div>
@@ -1032,12 +1079,12 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                               )}
                               <div
                                 className={`px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-2xl text-sm leading-relaxed ${
-                                  msg.role === 'user'
-                                    ? 'border border-indigo-500/30 bg-gradient-to-br from-indigo-600 to-blue-600 text-white shadow-sm rounded-br-sm whitespace-pre-wrap'
-                                    : 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-neutral-700 rounded-tl-sm'
+                                  msg.role === "user"
+                                    ? "border border-indigo-500/30 bg-gradient-to-br from-indigo-600 to-blue-600 text-white shadow-sm rounded-br-sm whitespace-pre-wrap"
+                                    : "bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 border border-neutral-200 dark:border-neutral-700 rounded-tl-sm"
                                 }`}
                               >
-                                {msg.role === 'ai' ? (
+                                {msg.role === "ai" ? (
                                   <MarkdownMessage
                                     content={messageContent}
                                     onLinkClick={() => {
@@ -1048,7 +1095,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                                 ) : (
                                   messageContent
                                 )}
-                                {msg.role === 'ai' && msg.explanation && (
+                                {msg.role === "ai" && msg.explanation && (
                                   <div className="mt-3 border-t border-neutral-200 pt-2 text-xs text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">
                                     <div className="font-semibold">
                                       Why this was shown
@@ -1063,8 +1110,8 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                                     {msg.explanation.tradeoffs &&
                                       msg.explanation.tradeoffs.length > 0 && (
                                         <div className="mt-1">
-                                          Trade-off:{' '}
-                                          {msg.explanation.tradeoffs.join(' ')}
+                                          Trade-off:{" "}
+                                          {msg.explanation.tradeoffs.join(" ")}
                                         </div>
                                       )}
                                   </div>
@@ -1092,12 +1139,18 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                           </div>
                         )}
 
+                        {msg.complaintWorkflow && (
+                          <ComplaintWorkflowCard
+                            workflow={msg.complaintWorkflow}
+                          />
+                        )}
+
                         {/* Visual Compare Table */}
                         {msg.compareData && (
                           <div className="ml-9 w-[calc(100%-2.25rem)] space-y-3">
                             {/* Product name headers */}
                             <div
-                              className={`grid gap-2 ${msg.compareData.products.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}
+                              className={`grid gap-2 ${msg.compareData.products.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}
                             >
                               {msg.compareData.products.map(
                                 (p: any, pi: number) => (
@@ -1136,7 +1189,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                                 (feat: CompareFeature, fi: number) => (
                                   <div
                                     key={fi}
-                                    className={`${fi > 0 ? 'border-t border-neutral-100 dark:border-neutral-700' : ''}`}
+                                    className={`${fi > 0 ? "border-t border-neutral-100 dark:border-neutral-700" : ""}`}
                                   >
                                     <div className="px-3 py-1.5 bg-neutral-50 dark:bg-neutral-900 flex items-center gap-1.5">
                                       <span className="text-sm">
@@ -1147,7 +1200,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                                       </span>
                                     </div>
                                     <div
-                                      className={`grid divide-x divide-neutral-100 dark:divide-neutral-700 ${msg.compareData!.products.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}
+                                      className={`grid divide-x divide-neutral-100 dark:divide-neutral-700 ${msg.compareData!.products.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}
                                     >
                                       {feat.values.map(
                                         (val: string, vi: number) => {
@@ -1156,10 +1209,10 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                                           return (
                                             <div
                                               key={vi}
-                                              className={`px-2 py-2 text-center ${isWinner ? 'bg-green-50 dark:bg-green-900/20' : ''}`}
+                                              className={`px-2 py-2 text-center ${isWinner ? "bg-green-50 dark:bg-green-900/20" : ""}`}
                                             >
                                               <div
-                                                className={`text-[11px] font-medium ${isWinner ? 'text-green-700 dark:text-green-400' : 'text-neutral-700 dark:text-neutral-300'}`}
+                                                className={`text-[11px] font-medium ${isWinner ? "text-green-700 dark:text-green-400" : "text-neutral-700 dark:text-neutral-300"}`}
                                               >
                                                 {val}
                                               </div>
@@ -1200,7 +1253,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                                           // Post the question as an AI message, then await user's typed answer
                                           setMessages((prev) => [
                                             ...prev,
-                                            { role: 'ai', text: q },
+                                            { role: "ai", text: q },
                                           ]);
                                           setPendingRecommendContext(
                                             msg.compareData!,
@@ -1241,11 +1294,11 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                             {msg.orders.map((order) => {
                               const status = order.status.toLowerCase();
                               const statusColor =
-                                status === 'delivered' || status === 'completed'
-                                  ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
-                                  : status === 'shipped'
-                                    ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400'
-                                    : 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400';
+                                status === "delivered" || status === "completed"
+                                  ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400"
+                                  : status === "shipped"
+                                    ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400"
+                                    : "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400";
                               return (
                                 <Link
                                   key={order.id}
@@ -1264,24 +1317,24 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                                     </span>
                                   </div>
                                   <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate mb-1.5">
-                                    {order.products.join(', ')}
+                                    {order.products.join(", ")}
                                   </p>
                                   <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-1 text-xs text-neutral-400 dark:text-neutral-500">
                                       <Clock size={10} />
                                       {new Date(
                                         order.createdAt,
-                                      ).toLocaleDateString('en-IN', {
-                                        day: 'numeric',
-                                        month: 'short',
-                                        year: 'numeric',
+                                      ).toLocaleDateString("en-IN", {
+                                        day: "numeric",
+                                        month: "short",
+                                        year: "numeric",
                                       })}
                                     </div>
                                     <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-0.5">
                                       <IndianRupee size={10} />
                                       {parseInt(
                                         order.totalAmount,
-                                      ).toLocaleString('en-IN')}
+                                      ).toLocaleString("en-IN")}
                                     </span>
                                   </div>
                                 </Link>
@@ -1307,10 +1360,12 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                               const isSelected = selectedCartProducts.some(
                                 (item) => item.id === p.id,
                               );
-                              const ratingNum = parseFloat(p.rating || '4.2');
+                              const ratingNum = parseFloat(p.rating || "4.2");
                               const specsSummary = getProductSpecSummary(p);
-                              const origPrice = p.originalPrice ? parseFloat(p.originalPrice) : null;
-                              const currPrice = parseFloat(p.price || '0');
+                              const origPrice = p.originalPrice
+                                ? parseFloat(p.originalPrice)
+                                : null;
+                              const currPrice = parseFloat(p.price || "0");
 
                               return (
                                 <div
@@ -1352,7 +1407,10 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                                             </span>
                                           )}
                                           <div className="flex items-center gap-1 text-[11px] font-semibold text-amber-500 bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 rounded">
-                                            <Star size={11} className="fill-amber-400 text-amber-400" />
+                                            <Star
+                                              size={11}
+                                              className="fill-amber-400 text-amber-400"
+                                            />
                                             <span>{ratingNum.toFixed(1)}</span>
                                             {p.reviewCount > 0 && (
                                               <span className="text-[10px] text-neutral-400 font-normal">
@@ -1385,11 +1443,16 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                                     <div className="flex items-baseline gap-1.5 shrink-0">
                                       <span className="text-sm font-extrabold text-neutral-900 dark:text-neutral-50 flex items-center">
                                         <IndianRupee size={12} />
-                                        {Math.round(currPrice).toLocaleString('en-IN')}
+                                        {Math.round(currPrice).toLocaleString(
+                                          "en-IN",
+                                        )}
                                       </span>
                                       {origPrice && origPrice > currPrice && (
                                         <span className="text-[10px] text-neutral-400 line-through">
-                                          ₹{Math.round(origPrice).toLocaleString('en-IN')}
+                                          ₹
+                                          {Math.round(origPrice).toLocaleString(
+                                            "en-IN",
+                                          )}
                                         </span>
                                       )}
                                     </div>
@@ -1401,30 +1464,36 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                                         disabled={!isInCompare && !canAdd}
                                         className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all ${
                                           isInCompare
-                                            ? 'bg-indigo-600 text-white shadow-sm'
+                                            ? "bg-indigo-600 text-white shadow-sm"
                                             : canAdd
-                                              ? 'bg-neutral-100 dark:bg-neutral-700/60 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
-                                              : 'opacity-40 cursor-not-allowed bg-neutral-100 dark:bg-neutral-800 text-neutral-400'
+                                              ? "bg-neutral-100 dark:bg-neutral-700/60 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700"
+                                              : "opacity-40 cursor-not-allowed bg-neutral-100 dark:bg-neutral-800 text-neutral-400"
                                         }`}
                                         title={
                                           isInCompare
-                                            ? 'Remove from compare'
+                                            ? "Remove from compare"
                                             : canAdd
-                                              ? 'Add to compare'
-                                              : 'Max 3 products reached'
+                                              ? "Add to compare"
+                                              : "Max 3 products reached"
                                         }
                                       >
                                         <GitCompareArrows size={12} />
-                                        <span>{isInCompare ? 'Comparing' : 'Compare'}</span>
+                                        <span>
+                                          {isInCompare
+                                            ? "Comparing"
+                                            : "Compare"}
+                                        </span>
                                       </button>
 
                                       <button
-                                        onClick={() => handleToggleCartSelection(p)}
+                                        onClick={() =>
+                                          handleToggleCartSelection(p)
+                                        }
                                         disabled={addToCart.isPending}
                                         className={`flex items-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold shadow-sm transition-all active:scale-95 ${
                                           isSelected
-                                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                                            : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/20'
+                                            ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                                            : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/20"
                                         }`}
                                       >
                                         {isSelected ? (
@@ -1444,7 +1513,6 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                                 </div>
                               );
                             })}
-
                           </div>
                         )}
 
@@ -1453,7 +1521,9 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                             <div className="ml-9 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800/60 dark:bg-emerald-950/40 shadow-sm">
                               <span className="min-w-0 flex-1 text-xs font-medium text-emerald-900 dark:text-emerald-200">
                                 ✨ {selectedCartProducts.length} product
-                                {selectedCartProducts.length === 1 ? '' : 's'}{' '}
+                                {selectedCartProducts.length === 1
+                                  ? ""
+                                  : "s"}{" "}
                                 selected.
                               </span>
                               <button
@@ -1462,8 +1532,8 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                                 className="h-8 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 shadow-sm transition-all"
                               >
                                 {addToCart.isPending
-                                  ? 'Adding…'
-                                  : 'Add & View Cart'}
+                                  ? "Adding…"
+                                  : "Add & View Cart"}
                               </button>
                               <button
                                 onClick={() => setSelectedCartProducts([])}
@@ -1481,17 +1551,21 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                             <div className="ml-9 flex flex-wrap gap-2 mt-2">
                               {msg.followUp.map((suggestion, idx) => {
                                 const isContinueChip =
-                                  suggestion.toLowerCase().includes('continue') ||
-                                  suggestion.toLowerCase().includes('left off');
+                                  suggestion
+                                    .toLowerCase()
+                                    .includes("continue") ||
+                                  suggestion.toLowerCase().includes("left off");
                                 return (
                                   <button
                                     key={idx}
-                                    onClick={() => handleQuickAction(suggestion)}
+                                    onClick={() =>
+                                      handleQuickAction(suggestion)
+                                    }
                                     disabled={chatMutation.isPending}
                                     className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-150 disabled:opacity-50 ${
                                       isContinueChip
-                                        ? 'bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-md shadow-indigo-600/30 border border-indigo-400/40 scale-105 animate-pulse'
-                                        : 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800/60'
+                                        ? "bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-md shadow-indigo-600/30 border border-indigo-400/40 scale-105 animate-pulse"
+                                        : "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800/60"
                                     }`}
                                   >
                                     {suggestion}
@@ -1519,11 +1593,16 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                         <span className="text-lg leading-none mt-0.5">🛒</span>
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-semibold text-amber-900 dark:text-amber-200 leading-snug">
-                            You have {selectedCartProducts.length} item{selectedCartProducts.length > 1 ? 's' : ''} ready to add to cart!
+                            You have {selectedCartProducts.length} item
+                            {selectedCartProducts.length > 1 ? "s" : ""} ready
+                            to add to cart!
                           </p>
                           <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-1 leading-snug">
-                            Would you like to add them before moving on to{' '}
-                            <span className="font-semibold italic">"{pendingContextSwitch}"</span>?
+                            Would you like to add them before moving on to{" "}
+                            <span className="font-semibold italic">
+                              "{pendingContextSwitch}"
+                            </span>
+                            ?
                           </p>
                           <div className="flex items-center gap-2 mt-2.5">
                             <button
@@ -1532,7 +1611,9 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-all active:scale-95 shadow-sm"
                             >
                               <ShoppingCart size={12} />
-                              {addToCart.isPending ? 'Adding…' : 'Yes, add to cart first'}
+                              {addToCart.isPending
+                                ? "Adding…"
+                                : "Yes, add to cart first"}
                             </button>
                             <button
                               onClick={() => handleConfirmContextSwitch(true)}
@@ -1557,7 +1638,6 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                 <AnimatePresence>
                   {(chatMutation.isPending || compareLoading) &&
                     messages.length > 0 && (
-
                       <motion.div
                         className="flex items-start gap-2"
                         initial={{ opacity: 0, y: 8 }}
@@ -1572,15 +1652,15 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                           <div className="flex gap-1">
                             <span
                               className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce"
-                              style={{ animationDelay: '0ms' }}
+                              style={{ animationDelay: "0ms" }}
                             />
                             <span
                               className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce"
-                              style={{ animationDelay: '150ms' }}
+                              style={{ animationDelay: "150ms" }}
                             />
                             <span
                               className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce"
-                              style={{ animationDelay: '300ms' }}
+                              style={{ animationDelay: "300ms" }}
                             />
                           </div>
                         </div>
@@ -1595,16 +1675,16 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                   <motion.div
                     className="border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-3 shrink-0 max-h-[50%] overflow-y-auto scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none]"
                     initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
+                    animate={{ height: "auto", opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+                    transition={{ type: "spring", stiffness: 300, damping: 30 }}
                   >
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="text-sm font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-1.5">
                         <GitCompareArrows
                           size={14}
                           className="text-indigo-600"
-                        />{' '}
+                        />{" "}
                         Compare ({compareProducts.length}/3)
                       </h3>
                       <button
@@ -1618,7 +1698,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                       </button>
                     </div>
                     <div
-                      className={`grid gap-3 ${compareProducts.length === 1 ? 'grid-cols-1' : compareProducts.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}
+                      className={`grid gap-3 ${compareProducts.length === 1 ? "grid-cols-1" : compareProducts.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}
                     >
                       {compareProducts.map((p) => (
                         <div
@@ -1709,21 +1789,21 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                     onChange={(e) => setInput(e.target.value)}
                     placeholder={
                       isListening
-                        ? '🎤 Listening... Speak now!'
+                        ? "🎤 Listening... Speak now!"
                         : pendingRecommendContext
-                          ? 'Type your answer…'
+                          ? "Type your answer…"
                           : compareProducts.length > 0
-                            ? `Compare ${compareProducts.length} product${compareProducts.length !== 1 ? 's' : ''}…`
+                            ? `Compare ${compareProducts.length} product${compareProducts.length !== 1 ? "s" : ""}…`
                             : isLoggedIn
                               ? `Ask anything, ${displayName}…`
-                              : 'Ask for recommendations…'
+                              : "Ask for recommendations…"
                     }
                     className={`w-full bg-neutral-100 dark:bg-neutral-950 border rounded-full py-2 sm:py-2.5 lg:py-3 pl-3 sm:pl-4 ${
-                      isSpeechSupported ? 'pr-20' : 'pr-12'
+                      isSpeechSupported ? "pr-20" : "pr-12"
                     } text-sm sm:text-sm lg:text-base text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-500 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all ${
                       isListening
-                        ? 'border-red-400 dark:border-red-600 ring-2 ring-red-400/50 dark:ring-red-600/50'
-                        : 'border-neutral-200 dark:border-neutral-800'
+                        ? "border-red-400 dark:border-red-600 ring-2 ring-red-400/50 dark:ring-red-600/50"
+                        : "border-neutral-200 dark:border-neutral-800"
                     }`}
                     disabled={chatMutation.isPending || compareLoading}
                   />
@@ -1736,18 +1816,18 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                         onClick={toggleListening}
                         aria-label={
                           isListening
-                            ? 'Stop listening'
-                            : 'Start voice speech-to-text'
+                            ? "Stop listening"
+                            : "Start voice speech-to-text"
                         }
                         className={`h-full aspect-square flex items-center justify-center rounded-full transition-all ${
                           isListening
-                            ? 'bg-red-500 text-white animate-pulse shadow-md shadow-red-500/40'
-                            : 'text-neutral-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-neutral-200 dark:hover:bg-neutral-800'
+                            ? "bg-red-500 text-white animate-pulse shadow-md shadow-red-500/40"
+                            : "text-neutral-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-neutral-200 dark:hover:bg-neutral-800"
                         }`}
                         title={
                           isListening
-                            ? 'Listening... Click to stop'
-                            : 'Speech to text voice input'
+                            ? "Listening... Click to stop"
+                            : "Speech to text voice input"
                         }
                       >
                         {isListening ? <MicOff size={16} /> : <Mic size={16} />}
@@ -1765,7 +1845,7 @@ export function AIChatbot({ variant = 'header' }: AIChatbotProps) {
                       title={
                         compareProducts.length > 0
                           ? `Compare these ${compareProducts.length} products`
-                          : 'Send message'
+                          : "Send message"
                       }
                     >
                       {compareProducts.length > 0 ? (

@@ -16,13 +16,29 @@ export interface Product {
   /** @nullable */
   discountPct?: number | null;
   category: string;
+  /** @nullable */
+  department?: string | null;
+  /** @nullable */
+  componentType?: string | null;
+  /** @nullable */
+  externalId?: string | null;
+  /** @nullable */
+  sourceUrl?: string | null;
   imageUrl: string;
+  /**
+     * JSON array of image URLs
+     * @nullable
+     */
+  images?: string | null;
   rating: number;
   reviewCount: number;
   inStock: boolean;
   /** @nullable */
   stockCount?: number | null;
-  /** @nullable */
+  /**
+     * JSON object of product specifications
+     * @nullable
+     */
   specs?: string | null;
   isFeatured?: boolean;
   isDeal?: boolean;

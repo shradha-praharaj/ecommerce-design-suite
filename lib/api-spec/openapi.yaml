@@ -400,6 +400,118 @@ paths:
                 items:
                   $ref: "#/components/schemas/Order"
 
+  /complaints:
+    get:
+      operationId: listComplaints
+      tags: [complaints]
+      summary: List complaints owned by the authenticated customer
+      responses:
+        "200":
+          description: Owned complaint requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Complaint"
+        "401":
+          description: Login required
+    post:
+      operationId: createComplaint
+      tags: [complaints]
+      summary: Create a complaint awaiting customer confirmation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateComplaintInput"
+      responses:
+        "200":
+          description: Existing active complaint returned without duplication
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Complaint"
+        "201":
+          description: Complaint created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Complaint"
+        "401":
+          description: Login required
+        "404":
+          description: Order or item not found for the authenticated customer
+        "422":
+          description: Demonstration policy rejected the request
+
+  /complaints/{complaintId}:
+    get:
+      operationId: getComplaint
+      tags: [complaints]
+      summary: Get an owned complaint request
+      parameters:
+        - name: complaintId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Complaint request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Complaint"
+        "401":
+          description: Login required
+        "404":
+          description: Complaint not found for the authenticated customer
+
+  /complaints/{complaintId}/confirm:
+    post:
+      operationId: confirmComplaint
+      tags: [complaints]
+      summary: Confirm a proposed resolution and submit it for review
+      parameters:
+        - name: complaintId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Complaint submitted for review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Complaint"
+        "401":
+          description: Login required
+        "404":
+          description: Complaint not found for the authenticated customer
+
+  /complaints/{complaintId}/cancel:
+    post:
+      operationId: cancelComplaint
+      tags: [complaints]
+      summary: Cancel an owned active complaint request
+      parameters:
+        - name: complaintId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Complaint cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Complaint"
+        "401":
+          description: Login required
+        "404":
+          description: Complaint not found for the authenticated customer
+
   /ai/chat:
     post:
       operationId: aiChat
@@ -875,9 +987,29 @@ components:
 
     AIChatResponse:
       type: object
+      required: [reply, products, orders]
       properties:
         reply:
           type: string
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+        requiresLogin:
+          type: boolean
+        requiresHumanReview:
+          type: boolean
+        manualSearchMode:
+          type: boolean
+        followUp:
+          type: array
+          items: { type: string }
+        complaintWorkflow:
+          $ref: "#/components/schemas/ComplaintWorkflow"
         conversationId:
           type: integer
         checkpoint:
@@ -885,6 +1017,163 @@ components:
           additionalProperties: true
         response:
           type: string
+
+    ComplaintType:
+      type: string
+      enum:
+        - DAMAGED_PRODUCT
+        - WRONG_PRODUCT
+        - MISSING_ITEM
+        - DELAYED_DELIVERY
+        - DEFECTIVE_PRODUCT
+        - REFUND_REQUEST
+        - REPLACEMENT_REQUEST
+
+    ComplaintResolution:
+      type: string
+      enum:
+        - REPLACEMENT
+        - REFUND
+        - HUMAN_REVIEW
+        - ADDITIONAL_INFORMATION
+        - INELIGIBLE
+
+    ComplaintStatus:
+      type: string
+      enum:
+        - OPEN
+        - AWAITING_INFORMATION
+        - AWAITING_CONFIRMATION
+        - PENDING_REVIEW
+        - APPROVED
+        - REJECTED
+        - RESOLVED
+        - CANCELLED
+
+    CreateComplaintInput:
+      type: object
+      required:
+        - orderId
+        - orderItemId
+        - complaintType
+        - description
+        - requestedResolution
+      properties:
+        orderId:
+          type: integer
+          minimum: 1
+        orderItemId:
+          type: integer
+          minimum: 1
+        complaintType:
+          $ref: "#/components/schemas/ComplaintType"
+        description:
+          type: string
+          minLength: 10
+          maxLength: 2000
+        requestedResolution:
+          $ref: "#/components/schemas/ComplaintResolution"
+
+    Complaint:
+      type: object
+      required:
+        - id
+        - reference
+        - orderId
+        - orderItemId
+        - complaintType
+        - description
+        - requestedResolution
+        - recommendedResolution
+        - status
+        - policyEvaluation
+        - createdAt
+        - updatedAt
+      properties:
+        id: { type: integer }
+        reference: { type: string }
+        orderId: { type: integer }
+        orderItemId: { type: integer }
+        complaintType:
+          $ref: "#/components/schemas/ComplaintType"
+        description: { type: string }
+        requestedResolution:
+          $ref: "#/components/schemas/ComplaintResolution"
+        recommendedResolution:
+          $ref: "#/components/schemas/ComplaintResolution"
+        status:
+          $ref: "#/components/schemas/ComplaintStatus"
+        policyEvaluation:
+          type: object
+          additionalProperties: true
+        resolutionDetails:
+          type: [object, "null"]
+          additionalProperties: true
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        resolvedAt:
+          type: [string, "null"]
+          format: date-time
+
+    ComplaintWorkflow:
+      type: object
+      required: [stage, currentStep]
+      properties:
+        stage:
+          type: string
+          enum:
+            - analysis
+            - verification
+            - eligibility
+            - inventory
+            - recommendation
+            - confirmation
+            - created
+            - cancelled
+            - ineligible
+        currentStep:
+          type: integer
+          minimum: 1
+          maximum: 8
+        complaintType:
+          $ref: "#/components/schemas/ComplaintType"
+        orderId:
+          type: integer
+        item:
+          type: object
+          required: [orderItemId, productId, name, quantity]
+          properties:
+            orderItemId: { type: integer }
+            productId: { type: integer }
+            name: { type: string }
+            imageUrl:
+              type: [string, "null"]
+            quantity: { type: integer }
+        eligibility:
+          type: object
+          required: [eligible, reason, demoPolicy]
+          properties:
+            eligible: { type: boolean }
+            reason: { type: string }
+            demoPolicy: { type: string }
+        inventory:
+          type: object
+          required: [available, stockCount]
+          properties:
+            available: { type: boolean }
+            stockCount:
+              type: [integer, "null"]
+        recommendation:
+          type: object
+          required: [resolution, reason, requiresHumanReview]
+          properties:
+            resolution:
+              $ref: "#/components/schemas/ComplaintResolution"
+            reason: { type: string }
+            requiresHumanReview: { type: boolean }
+        reference: { type: string }
+        status:
+          $ref: "#/components/schemas/ComplaintStatus"
 
     AIConversation:
       type: object

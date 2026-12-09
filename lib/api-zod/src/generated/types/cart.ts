@@ -5,14 +5,17 @@
  * ShopNow Electronics API
  * OpenAPI spec version: 0.1.0
  */
+import type { AppliedCouponInfo } from './appliedCouponInfo';
 import type { CartItem } from './cartItem';
 
 export interface Cart {
   items: CartItem[];
   subtotal: number;
+  productDiscountAmount?: number;
   discount: number;
   deliveryFee: number;
   total: number;
   /** @nullable */
   couponApplied: string | null;
+  couponInfo?: AppliedCouponInfo;
 }
