@@ -898,6 +898,16 @@ export const CancelComplaintResponse = zod.object({
 /**
  * @summary Send a message to the AI Chatbot
  */
+export const aiChatBodyDemoReviewStateIdRegExp = new RegExp('^DEMO-[A-Z0-9]{8}$');
+export const aiChatBodyDemoReviewStateQueryMax = 2000;
+
+export const aiChatBodyDemoReviewStateProposedActionMax = 500;
+
+export const aiChatBodyDemoReviewStateReasonMax = 500;
+
+
+
+
 export const AiChatBody = zod.object({
   "message": zod.string(),
   "history": zod.array(zod.object({
@@ -906,10 +916,31 @@ export const AiChatBody = zod.object({
 })).optional(),
   "conversationId": zod.number().optional(),
   "clientMessageId": zod.string().optional(),
-  "personalizationEnabled": zod.boolean().optional()
+  "personalizationEnabled": zod.boolean().optional(),
+  "demoReviewAction": zod.enum(['approve', 'reject', 'cancel']).optional(),
+  "demoReviewRequestId": zod.string().optional(),
+  "demoReviewState": zod.object({
+  "id": zod.string().regex(aiChatBodyDemoReviewStateIdRegExp),
+  "query": zod.string().max(aiChatBodyDemoReviewStateQueryMax),
+  "proposedAction": zod.string().max(aiChatBodyDemoReviewStateProposedActionMax),
+  "reason": zod.string().max(aiChatBodyDemoReviewStateReasonMax),
+  "status": zod.enum(['pending', 'approved', 'rejected', 'cancelled']),
+  "isDemo": zod.boolean(),
+  "version": zod.number().min(1),
+  "createdAt": zod.coerce.date(),
+  "decidedAt": zod.coerce.date().optional()
+}).optional()
 })
 
 export const aiChatResponseComplaintWorkflowCurrentStepMax = 8;
+
+export const aiChatResponseDemoReviewIdRegExp = new RegExp('^DEMO-[A-Z0-9]{8}$');
+export const aiChatResponseDemoReviewQueryMax = 2000;
+
+export const aiChatResponseDemoReviewProposedActionMax = 500;
+
+export const aiChatResponseDemoReviewReasonMax = 500;
+
 
 
 
@@ -977,6 +1008,17 @@ export const AiChatResponse = zod.object({
 }).optional(),
   "reference": zod.string().optional(),
   "status": zod.enum(['OPEN', 'AWAITING_INFORMATION', 'AWAITING_CONFIRMATION', 'PENDING_REVIEW', 'APPROVED', 'REJECTED', 'RESOLVED', 'CANCELLED']).optional()
+}).optional(),
+  "demoReview": zod.object({
+  "id": zod.string().regex(aiChatResponseDemoReviewIdRegExp),
+  "query": zod.string().max(aiChatResponseDemoReviewQueryMax),
+  "proposedAction": zod.string().max(aiChatResponseDemoReviewProposedActionMax),
+  "reason": zod.string().max(aiChatResponseDemoReviewReasonMax),
+  "status": zod.enum(['pending', 'approved', 'rejected', 'cancelled']),
+  "isDemo": zod.boolean(),
+  "version": zod.number().min(1),
+  "createdAt": zod.coerce.date(),
+  "decidedAt": zod.coerce.date().optional()
 }).optional(),
   "conversationId": zod.number().optional(),
   "checkpoint": zod.record(zod.string(), zod.unknown()).optional(),

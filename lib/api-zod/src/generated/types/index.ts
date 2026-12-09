@@ -7,6 +7,7 @@
  */
 
 export * from './aIChatInput';
+export * from './aIChatInputDemoReviewAction';
 export * from './aIChatInputHistoryItem';
 export * from './aIChatResponse';
 export * from './aIChatResponseCheckpoint';
@@ -49,6 +50,8 @@ export * from './complaintWorkflowRecommendation';
 export * from './complaintWorkflowStage';
 export * from './couponValidateResponse';
 export * from './createComplaintInput';
+export * from './demoHumanReview';
+export * from './demoHumanReviewStatus';
 export * from './getHomepageRecommendationsParams';
 export * from './healthStatus';
 export * from './homepageRecommendations';

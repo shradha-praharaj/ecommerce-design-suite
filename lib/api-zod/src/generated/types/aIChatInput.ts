@@ -5,7 +5,9 @@
  * ShopNow Electronics API
  * OpenAPI spec version: 0.1.0
  */
+import type { AIChatInputDemoReviewAction } from './aIChatInputDemoReviewAction';
 import type { AIChatInputHistoryItem } from './aIChatInputHistoryItem';
+import type { DemoHumanReview } from './demoHumanReview';
 
 export interface AIChatInput {
   message: string;
@@ -13,4 +15,7 @@ export interface AIChatInput {
   conversationId?: number;
   clientMessageId?: string;
   personalizationEnabled?: boolean;
+  demoReviewAction?: AIChatInputDemoReviewAction;
+  demoReviewRequestId?: string;
+  demoReviewState?: DemoHumanReview;
 }

@@ -195,12 +195,51 @@ export type AIChatInputHistoryItem = {
   content?: string;
 };
 
+export type AIChatInputDemoReviewAction = typeof AIChatInputDemoReviewAction[keyof typeof AIChatInputDemoReviewAction];
+
+
+export const AIChatInputDemoReviewAction = {
+  approve: 'approve',
+  reject: 'reject',
+  cancel: 'cancel',
+} as const;
+
+export type DemoHumanReviewStatus = typeof DemoHumanReviewStatus[keyof typeof DemoHumanReviewStatus];
+
+
+export const DemoHumanReviewStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+  cancelled: 'cancelled',
+} as const;
+
+export interface DemoHumanReview {
+  /** @pattern ^DEMO-[A-Z0-9]{8}$ */
+  id: string;
+  /** @maxLength 2000 */
+  query: string;
+  /** @maxLength 500 */
+  proposedAction: string;
+  /** @maxLength 500 */
+  reason: string;
+  status: DemoHumanReviewStatus;
+  isDemo: true;
+  /** @minimum 1 */
+  version: number;
+  createdAt: string;
+  decidedAt?: string;
+}
+
 export interface AIChatInput {
   message: string;
   history?: AIChatInputHistoryItem[];
   conversationId?: number;
   clientMessageId?: string;
   personalizationEnabled?: boolean;
+  demoReviewAction?: AIChatInputDemoReviewAction;
+  demoReviewRequestId?: string;
+  demoReviewState?: DemoHumanReview;
 }
 
 export type AIChatResponseCheckpoint = { [key: string]: unknown };
@@ -311,6 +350,7 @@ export interface AIChatResponse {
   manualSearchMode?: boolean;
   followUp?: string[];
   complaintWorkflow?: ComplaintWorkflow;
+  demoReview?: DemoHumanReview;
   conversationId?: number;
   checkpoint?: AIChatResponseCheckpoint;
   response?: string;

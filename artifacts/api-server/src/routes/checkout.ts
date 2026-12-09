@@ -108,7 +108,7 @@ checkoutRouter.post("/checkout", async (req, res) => {
           couponSnapshot: appliedCoupon
             ? JSON.parse(JSON.stringify(appliedCoupon))
             : null,
-          status: "Completed",
+          status: "Processing",
           shippingAddress: address,
           paymentDetails: {
             cardNumber: `**** **** **** ${payment.cardNumber?.slice(-4) ?? "****"}`,
