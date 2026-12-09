@@ -81,6 +81,23 @@ pnpm --filter @workspace/db run seed
 5. Click **Deploy**.
 6. Vercel will host your storefront live on a global CDN!
 
+### GitHub sync workflow credential
+
+If the `Sync to Shradha Repo` action reports `Authentication failed` or exit
+code 128, rotate the `SHRADHA_TOKEN` secret in the Inkxe source repository:
+
+1. While signed in as `shradha-praharaj`, create a fine-grained personal access
+   token restricted to `shradha-praharaj/ecommerce-design-suite`.
+2. Grant the token repository permissions for **Contents: Read and write** and
+   **Pull requests: Read and write**.
+3. In `inkxe-shradha/ECommerce-Design-Suite`, update **Settings → Secrets and
+   variables → Actions → Repository secrets → SHRADHA_TOKEN**.
+4. Rerun the failed `Sync to Shradha Repo` workflow.
+
+The workflow is guarded to run only in the Inkxe source repository. Merged sync
+PRs in the destination repository are skipped instead of recursively attempting
+to sync the repository to itself.
+
 ---
 
 ## ✅ Post-Deployment Verification

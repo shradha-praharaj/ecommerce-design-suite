@@ -12,6 +12,7 @@ ShopNow implements a **LangGraph StateGraph-powered, multi-agent conversational 
 - **Multi-Turn Guided Product Advisor Engine** — 3-phase consultation for Mobiles, Laptops, Audio, Cameras, TV, and Tablets.
 - **Responsible AI guardrails** — catalog-grounded recommendations, empty response recovery, and AI transparency disclosures.
 - **Full 8-component deterministic PC Builder** — compatible gaming rigs with brand discovery, inline coupon calculations, and post-build swaps.
+- **Post-purchase complaint resolution workflow** — authenticated order ownership, deterministic policy evaluation, live replacement inventory, customer confirmation, auditable request creation, cancellation, and status retrieval.
 
 ---
 
@@ -45,6 +46,7 @@ flowchart TD
         BA[🎁 BundleAdvisorAgent]
         GBA[🎮 GamingBuildAdvisorAgent]
         OA[📦 OrdersAgent]
+        CRA[🛡️ ComplaintResolutionAgent]
         AA[📍 AddressAgent]
         TPA[⭐ TopPicksAgent]
         ACA[🛒 AddToCartAgent]
@@ -64,7 +66,7 @@ flowchart TD
 
     ROUTER -.->|Intent Classification| ModelChain
 
-    END_NODE --> Response[📤 AgentResponse<br/>reply + products + orders + followUp]
+    END_NODE --> Response[📤 AgentResponse<br/>reply + products + orders + complaintWorkflow + followUp]
     Response --> Frontend
     Response --> Persist[🗄️ Persist authenticated turn<br/>Message + versioned checkpoint]
     Persist --> Memory
@@ -130,6 +132,7 @@ artifacts/api-server/src/agents/
 ├── top-picks-agent.ts               # ⭐ History-based recommendations
 ├── popular-products-agent.ts        # 📈 Trending products
 ├── orders-agent.ts                  # 📦 Order history (login-gated)
+├── complaint-resolution-agent.ts    # 🛡️ Authenticated post-purchase complaint workflow
 ├── address-agent.ts                 # 📍 Shipping address (login-gated)
 ├── add-to-cart-agent.ts             # 🛒 Single + bulk add via conversation
 ├── compare-agent.ts                 # ⚖️ Product comparison
@@ -152,7 +155,12 @@ Conversation persistence is defined in `lib/db/src/schema/conversations.ts`:
 
 - `chat_conversations` stores the authenticated owner and personalization setting.
 - `chat_messages` stores ordered user/assistant turns and retry IDs.
-- `chat_checkpoints` stores versioned advisor state for guided-flow recovery.
+- `chat_checkpoints` stores versioned advisor and complaint workflow state.
+
+Complaint persistence is defined in `lib/db/src/schema/complaints.ts`:
+
+- `complaints` stores the owned order/item, deterministic policy decision, requested and recommended resolution, status, and public `CMP-...` reference.
+- `complaint_status_history` records every persisted status transition for audit and future resolution-time analytics.
 
 ---
 
@@ -162,21 +170,21 @@ Conversation persistence is defined in `lib/db/src/schema/conversations.ts`:
 
 The typed state channels in `state.ts` define the data flowing through the graph:
 
-| Channel | Type | Reducer | Purpose |
-|---|---|---|---|
-| `message` | `string` | replace | Current user message |
-| `userId` | `number \| null` | replace | Authenticated user ID |
-| `userContext` | `UserContext` | replace | Orders, interests, brands |
-| `history` | `Array<{role, content}>` | **append** | Conversation transcript |
-| `parsedIntent` | `ParsedIntent \| null` | replace | Router classification result |
-| `checkpoint` | `ConversationCheckpoint \| null` | replace | Business state (persona, advisor, budget) |
-| `currentAgent` | `string` | replace | Selected specialist agent key |
-| `agentResponse` | `AgentResponse \| null` | replace | Specialist output |
-| `correctionDetected` | `boolean` | replace | Self-correction flag |
-| `correctionType` | `string \| null` | replace | `budget` / `brand` / `category` / `general` |
-| `persona` | `string \| null` | replace | `parent` / `student` / `gamer` / `professional` / `gift_buyer` |
-| `needsClarification` | `boolean` | replace | Whether to route to clarification |
-| `isComplete` | `boolean` | replace | Terminal flag |
+| Channel              | Type                             | Reducer    | Purpose                                                        |
+| -------------------- | -------------------------------- | ---------- | -------------------------------------------------------------- |
+| `message`            | `string`                         | replace    | Current user message                                           |
+| `userId`             | `number \| null`                 | replace    | Authenticated user ID                                          |
+| `userContext`        | `UserContext`                    | replace    | Orders, interests, brands                                      |
+| `history`            | `Array<{role, content}>`         | **append** | Conversation transcript                                        |
+| `parsedIntent`       | `ParsedIntent \| null`           | replace    | Router classification result                                   |
+| `checkpoint`         | `ConversationCheckpoint \| null` | replace    | Business state (persona, advisor, budget, complaint workflow)  |
+| `currentAgent`       | `string`                         | replace    | Selected specialist agent key                                  |
+| `agentResponse`      | `AgentResponse \| null`          | replace    | Specialist output                                              |
+| `correctionDetected` | `boolean`                        | replace    | Self-correction flag                                           |
+| `correctionType`     | `string \| null`                 | replace    | `budget` / `brand` / `category` / `general`                    |
+| `persona`            | `string \| null`                 | replace    | `parent` / `student` / `gamer` / `professional` / `gift_buyer` |
+| `needsClarification` | `boolean`                        | replace    | Whether to route to clarification                              |
+| `isComplete`         | `boolean`                        | replace    | Terminal flag                                                  |
 
 ### Graph Topology
 
@@ -217,21 +225,22 @@ flowchart LR
 
 ### Model Chain Configuration
 
-| Priority | Model | Provider | Type |
-|---|---|---|---|
-| 1 | `mimo-v2.5-free` | OpenCode | Free tier |
-| 2 | `mimo-v2-pro-free` | OpenCode | Free tier |
-| 3 | `nemotron-3-super-free` | OpenCode | Free tier |
-| 4 | `minimax-m2.5-free` | OpenCode | Free tier |
-| 5 | `deepseek-v4-flash-free` | OpenCode | Free tier |
-| 6 | `big-pickle` | OpenCode | Free tier |
-| 7 | `gpt-5-nano` | OpenCode | Free tier |
-| 8 | `gemini-3.5-flash-lite` | Google | API key |
-| 9 | Local fallback | Built-in | Deterministic regex/keyword |
+| Priority | Model                    | Provider | Type                        |
+| -------- | ------------------------ | -------- | --------------------------- |
+| 1        | `mimo-v2.5-free`         | OpenCode | Free tier                   |
+| 2        | `mimo-v2-pro-free`       | OpenCode | Free tier                   |
+| 3        | `nemotron-3-super-free`  | OpenCode | Free tier                   |
+| 4        | `minimax-m2.5-free`      | OpenCode | Free tier                   |
+| 5        | `deepseek-v4-flash-free` | OpenCode | Free tier                   |
+| 6        | `big-pickle`             | OpenCode | Free tier                   |
+| 7        | `gpt-5-nano`             | OpenCode | Free tier                   |
+| 8        | `gemini-3.5-flash-lite`  | Google   | API key                     |
+| 9        | Local fallback           | Built-in | Deterministic regex/keyword |
 
 ### Rate Limit Detection
 
 A response is classified as quota-exhausted when any of these conditions match:
+
 - HTTP status `429`
 - Body contains: `rate limit`, `FreeUsageLimitError`, `quota`, `resource_exhausted`
 
@@ -248,12 +257,20 @@ A response is classified as quota-exhausted when any of these conditions match:
   "activeModel": "deepseek-v4-flash-free",
   "orchestrator": "LangGraph (StateGraph) + @langchain/google-genai",
   "providers": {
-    "google": { "configured": true, "status": "available", "model": "gemini-3.5-flash-lite" },
+    "google": {
+      "configured": true,
+      "status": "available",
+      "model": "gemini-3.5-flash-lite"
+    },
     "opencode": {
       "configured": true,
       "status": "available",
       "model": "deepseek-v4-flash-free",
-      "modelChain": ["mimo-v2.5-free", "deepseek-v4-flash-free", "nemotron-3.5-lighting-free"]
+      "modelChain": [
+        "mimo-v2.5-free",
+        "deepseek-v4-flash-free",
+        "nemotron-3.5-lighting-free"
+      ]
     }
   }
 }
@@ -313,6 +330,63 @@ A response is classified as quota-exhausted when any of these conditions match:
 - **Order ID Extraction**: Automatically extracts `"order 123"` or `"order #45"` to fetch and format single order details.
 - **Native Returns Handling**: Detects return/refund requests and lists delivered orders eligible for return with step-by-step guidance.
 
+### 🛡️ Post-Purchase Complaint Resolution (`complaint-resolution-agent.ts`)
+
+The complaint workflow extends the existing `SupervisorAgent` and LangGraph
+specialist-node routing. Complaint classification can use the configured AI
+provider for open-ended natural language, while active confirmations,
+cancellations, item choices, and retries stay on a deterministic local router
+path so provider failures do not break the workflow.
+
+```mermaid
+flowchart LR
+    Sense["SENSE<br/>Complaint type + order ID<br/>Owned order + exact item"]
+    Decide["DECIDE<br/>Demonstration policy<br/>Live stock + resolution"]
+    Act["ACT<br/>Customer confirmation<br/>Create/cancel request"]
+    Evaluate["EVALUATE<br/>Status reference<br/>Audit history + KPIs"]
+
+    Sense --> Decide --> Act --> Evaluate
+```
+
+The eight customer-visible stages are:
+
+1. Complaint identified
+2. Authenticated order verification
+3. Relevant product/item verification
+4. Demonstration policy evaluation
+5. Replacement inventory verification
+6. Resolution recommendation
+7. Customer confirmation or cancellation
+8. Complaint reference creation and status
+
+Deterministic tools are responsible for:
+
+- `extractOrderId()` and complaint category extraction in
+  `services/complaint-policy.ts`.
+- Order ownership filtering by both `orders.id` and `orders.userId`.
+- Selecting only an item that belongs to that owned order.
+- Applying the documented 180-day demonstration policy. Legacy `Completed`
+  orders are treated as delivered; order creation time is used because the
+  current schema has no delivery timestamp.
+- Reading `products.inStock` and `products.stockCount`; stock is never invented.
+- Creating, confirming, or cancelling requests in a database transaction.
+- Preventing duplicate active requests for the same customer, item, complaint
+  type, and requested resolution.
+
+Possible recommendations are replacement, refund, human review, additional
+information, or ineligible with an explanation. No payment transaction is
+executed by this agent. Out-of-stock replacements and exceptions are routed to
+human review. The policy and status UI clearly label the rules as
+demonstration behavior rather than a trained predictive model.
+
+The chatbot renders this data through `ComplaintWorkflowCard.tsx`, including a
+native labeled progress element, eligibility badge, stock status,
+recommendation, confirmation chips, and the final `CMP-...` reference.
+
+See [`COMPLAINT-RESOLUTION-ARCHITECTURE.md`](COMPLAINT-RESOLUTION-ARCHITECTURE.md)
+for the complete security boundaries, database rollout plan, and MBA KPI/demo
+mapping.
+
 ---
 
 ## 🧾 Order Details & Tax Invoice System (`/order/:id`, `/orders/:id`)
@@ -326,15 +400,20 @@ A response is classified as quota-exhausted when any of these conditions match:
 
 ## API Endpoints
 
-| Method | Path | Description |
-|---|---|---|
-| `GET` | `/api/ai/status` | Basic AI provider availability check |
-| `GET` | `/api/ai/quota-status` | Detailed LLM quota diagnostic (model chain status, rate limits) |
-| `POST` | `/api/ai/chat` | Main chat endpoint with memory, checkpointing, and LangGraph |
-| `GET` | `/api/ai/conversations/:id` | Resume authenticated conversation |
-| `DELETE` | `/api/ai/conversations/:id` | Delete conversation with cascading cleanup |
-| `POST` | `/api/ai/compare` | Side-by-side product comparison |
-| `POST` | `/api/ai/recommend` | Product recommendation |
+| Method   | Path                          | Description                                                     |
+| -------- | ----------------------------- | --------------------------------------------------------------- |
+| `GET`    | `/api/ai/status`              | Basic AI provider availability check                            |
+| `GET`    | `/api/ai/quota-status`        | Detailed LLM quota diagnostic (model chain status, rate limits) |
+| `POST`   | `/api/ai/chat`                | Main chat endpoint with memory, checkpointing, and LangGraph    |
+| `GET`    | `/api/ai/conversations/:id`   | Resume authenticated conversation                               |
+| `DELETE` | `/api/ai/conversations/:id`   | Delete conversation with cascading cleanup                      |
+| `POST`   | `/api/ai/compare`             | Side-by-side product comparison                                 |
+| `POST`   | `/api/ai/recommend`           | Product recommendation                                          |
+| `GET`    | `/api/complaints`             | List authenticated customer's complaint requests                |
+| `POST`   | `/api/complaints`             | Create an owned complaint awaiting confirmation                 |
+| `GET`    | `/api/complaints/:id`         | Retrieve complaint status for the authenticated owner           |
+| `POST`   | `/api/complaints/:id/confirm` | Confirm the proposed resolution                                 |
+| `POST`   | `/api/complaints/:id/cancel`  | Cancel an owned active complaint                                |
 
 ---
 
@@ -347,6 +426,10 @@ A response is classified as quota-exhausted when any of these conditions match:
 - **No PII in logs**: Only intent name + agent name logged
 - **Non-electronics guardrail**: Gracefully blocks out-of-domain requests
 - **Catalog grounding**: All product recommendations sourced from live inventory with visible rationale
+- **Complaint ownership**: Every complaint operation derives `userId` from the verified JWT and filters order, item, and complaint records by ownership.
+- **Policy authority**: Complaint eligibility and inventory decisions are deterministic; LLM output cannot override them.
+- **Payment isolation**: Complaint confirmation never invokes refund or payment services.
+- **Auditability**: Complaint status transitions are recorded in `complaint_status_history`.
 
 ## Conversation Memory & Responsible AI
 
@@ -357,6 +440,9 @@ A response is classified as quota-exhausted when any of these conditions match:
 5. `GET` and `DELETE /api/ai/conversations/:conversationId` provide owned resume and deletion controls.
 6. Anonymous chats remain browser-session-only and never load order-history context.
 7. The Responsible AI layer requires catalog-grounded, in-stock recommendations with visible reasons.
+8. Complaint checkpoints retain the selected order, item, requested resolution,
+   recommended resolution, and workflow stage so the customer does not need to
+   repeat the issue.
 
 ### Confirmed Cart Handoff
 
