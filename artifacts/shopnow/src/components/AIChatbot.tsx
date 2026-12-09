@@ -27,12 +27,14 @@ import {
   useAddToCart,
   getGetCartQueryKey,
   type ComplaintWorkflow,
+  type DemoHumanReview,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUser } from "../context/UserContext";
 import { Link, useLocation } from "wouter";
 import { MarkdownMessage } from "./MarkdownMessage";
 import { ComplaintWorkflowCard } from "./ComplaintWorkflowCard";
+import { DemoHumanReviewCard } from "./DemoHumanReviewCard";
 import {
   onProductImageError,
   resolveProductImageSrc,
@@ -76,6 +78,7 @@ interface Message {
   manualSearchMode?: boolean;
   followUp?: string[];
   complaintWorkflow?: ComplaintWorkflow;
+  demoReview?: DemoHumanReview;
   compareData?: CompareData;
   explanation?: {
     why: string[];
@@ -159,6 +162,20 @@ function createClientMessageId(): string {
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+function demoDecisionFromLabel(message: string): DemoReviewDecision | null {
+  const normalized = message.trim().toLowerCase();
+  if (/^(?:simulate\s+)?approval$|^approve(?:\s+request)?$/.test(normalized)) {
+    return "approve";
+  }
+  if (/^(?:simulate\s+)?rejection$|^reject(?:\s+request)?$/.test(normalized)) {
+    return "reject";
+  }
+  if (/^cancel(?:\s+demo)?\s+review$/.test(normalized)) {
+    return "cancel";
+  }
+  return null;
+}
+
 function loadPersistedChat(): { messages: Message[]; hasOpened: boolean } {
   try {
     const raw = sessionStorage.getItem(CHAT_STORAGE_KEY);
@@ -189,6 +206,15 @@ function getAuthHeaders(): Record<string, string> {
 
 interface AIChatbotProps {
   variant?: "header" | "floating";
+}
+
+type DemoReviewDecision = "approve" | "reject" | "cancel";
+
+interface ChatMutationInput {
+  message: string;
+  demoReviewAction?: DemoReviewDecision;
+  demoReviewRequestId?: string;
+  demoReviewState?: DemoHumanReview;
 }
 
 export function AIChatbot({ variant = "header" }: AIChatbotProps) {
@@ -357,6 +383,8 @@ export function AIChatbot({ variant = "header" }: AIChatbotProps) {
                     : undefined,
                   complaintWorkflow: response.complaintWorkflow as
                     ComplaintWorkflow | undefined,
+                  demoReview: response.demoReview as
+                    DemoHumanReview | undefined,
                 };
               },
             ),
@@ -408,7 +436,9 @@ export function AIChatbot({ variant = "header" }: AIChatbotProps) {
   }, [isLoggedIn]);
 
   const chatMutation = useMutation({
-    mutationFn: async (message: string) => {
+    mutationFn: async (input: string | ChatMutationInput) => {
+      const request: ChatMutationInput =
+        typeof input === "string" ? { message: input } : input;
       const clientMessageId = createClientMessageId();
       const history = messages.slice(-6).map((m) => ({
         role: m.role === "ai" ? "assistant" : "user",
@@ -419,11 +449,14 @@ export function AIChatbot({ variant = "header" }: AIChatbotProps) {
         headers: getAuthHeaders(),
         credentials: "include",
         body: JSON.stringify({
-          message,
+          message: request.message,
           history,
           conversationId: isLoggedIn ? conversationId : undefined,
           clientMessageId: isLoggedIn ? clientMessageId : undefined,
           personalizationEnabled: isLoggedIn && personalizationEnabled,
+          demoReviewAction: request.demoReviewAction,
+          demoReviewRequestId: request.demoReviewRequestId,
+          demoReviewState: !isLoggedIn ? request.demoReviewState : undefined,
         }),
       });
       if (!res.ok) throw new Error("Failed to chat");
@@ -471,21 +504,31 @@ export function AIChatbot({ variant = "header" }: AIChatbotProps) {
             .filter(Boolean);
         }
       }
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "ai",
-          text: data.reply,
-          products: data.products,
-          orders,
-          requiresLogin: data.requiresLogin,
-          requiresHumanReview: data.requiresHumanReview,
-          manualSearchMode: data.manualSearchMode,
-          followUp: data.followUp,
-          complaintWorkflow: data.complaintWorkflow,
-          explanation: data.explanation,
-        },
-      ]);
+      setMessages((prev) => {
+        const previous = data.demoReview
+          ? prev.map((message) =>
+              message.demoReview?.id === data.demoReview.id
+                ? { ...message, demoReview: data.demoReview }
+                : message,
+            )
+          : prev;
+        return [
+          ...previous,
+          {
+            role: "ai",
+            text: data.reply,
+            products: data.products,
+            orders,
+            requiresLogin: data.requiresLogin,
+            requiresHumanReview: data.requiresHumanReview,
+            manualSearchMode: data.manualSearchMode,
+            followUp: data.followUp,
+            complaintWorkflow: data.complaintWorkflow,
+            demoReview: data.demoReview,
+            explanation: data.explanation,
+          },
+        ];
+      });
     },
     onError: () => {
       setMessages((prev) => [
@@ -677,6 +720,15 @@ export function AIChatbot({ variant = "header" }: AIChatbotProps) {
       return;
     }
 
+    const pendingDemoReview = [...messages]
+      .reverse()
+      .find((message) => message.demoReview?.status === "pending")?.demoReview;
+    const demoDecision = demoDecisionFromLabel(userMsg);
+    if (pendingDemoReview && demoDecision) {
+      handleDemoReviewDecision(pendingDemoReview, demoDecision);
+      return;
+    }
+
     // ── Context-switch guard ───────────────────────────────────────────────
     // If the user has pending cart items (e.g. a PC build), and they type a
     // completely new unrelated request — pause and ask a friendly confirmation.
@@ -713,6 +765,14 @@ export function AIChatbot({ variant = "header" }: AIChatbotProps) {
 
   const handleQuickAction = (query: string) => {
     const lower = query.toLowerCase().trim();
+    const pendingDemoReview = [...messages]
+      .reverse()
+      .find((message) => message.demoReview?.status === "pending")?.demoReview;
+    const demoDecision = demoDecisionFromLabel(query);
+    if (pendingDemoReview && demoDecision) {
+      handleDemoReviewDecision(pendingDemoReview, demoDecision);
+      return;
+    }
 
     if (manualSearchMode && !lower.includes("turn on ai suggestions")) {
       setIsOpen(false);
@@ -757,6 +817,27 @@ export function AIChatbot({ variant = "header" }: AIChatbotProps) {
 
     setMessages((prev) => [...prev, { role: "user", text: query }]);
     chatMutation.mutate(query);
+  };
+
+  const handleDemoReviewDecision = (
+    review: DemoHumanReview,
+    decision: DemoReviewDecision,
+  ) => {
+    if (chatMutation.isPending || review.status !== "pending") return;
+
+    const label =
+      decision === "approve"
+        ? "Simulate approval"
+        : decision === "reject"
+          ? "Simulate rejection"
+          : "Cancel demo review";
+    setMessages((prev) => [...prev, { role: "user", text: label }]);
+    chatMutation.mutate({
+      message: label,
+      demoReviewAction: decision,
+      demoReviewRequestId: review.id,
+      demoReviewState: review,
+    });
   };
 
   const clearConversationAfterCart = async () => {
@@ -1125,7 +1206,7 @@ export function AIChatbot({ variant = "header" }: AIChatbotProps) {
                                     Log In <ChevronRight size={12} />
                                   </Link>
                                 )}
-                                {msg.requiresHumanReview && (
+                                {msg.requiresHumanReview && !msg.demoReview && (
                                   <div
                                     role="status"
                                     className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
@@ -1142,6 +1223,14 @@ export function AIChatbot({ variant = "header" }: AIChatbotProps) {
                         {msg.complaintWorkflow && (
                           <ComplaintWorkflowCard
                             workflow={msg.complaintWorkflow}
+                          />
+                        )}
+
+                        {msg.demoReview && (
+                          <DemoHumanReviewCard
+                            review={msg.demoReview}
+                            isPending={chatMutation.isPending}
+                            onDecision={handleDemoReviewDecision}
                           />
                         )}
 

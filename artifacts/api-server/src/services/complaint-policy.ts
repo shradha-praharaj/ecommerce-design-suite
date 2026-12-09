@@ -1,4 +1,5 @@
 import type { ComplaintResolution, ComplaintType } from "../agents/types.js";
+import { isHumanReviewRequest } from "./human-review.js";
 
 export const DEMO_RETURN_WINDOW_DAYS = 180;
 export const ACTIVE_COMPLAINT_STATUSES = [
@@ -76,7 +77,7 @@ export function classifyComplaint(message: string): {
 
   const requestedResolution: ComplaintResolution = /refund/.test(normalized)
     ? "REFUND"
-    : /human|support|agent|escalat/.test(normalized)
+    : isHumanReviewRequest(normalized)
       ? "HUMAN_REVIEW"
       : complaintType === "DELAYED_DELIVERY"
         ? "HUMAN_REVIEW"

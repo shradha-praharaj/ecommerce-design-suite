@@ -42,6 +42,27 @@ export interface AgentContext {
   userContext: UserContext;
   history?: Array<{ role: string; content: string }>;
   checkpoint?: ConversationCheckpoint;
+  demoReviewAction?: {
+    requestId: string;
+    decision: DemoReviewDecision;
+  };
+}
+
+export type DemoReviewDecision = "approve" | "reject" | "cancel";
+
+export type DemoReviewStatus =
+  "pending" | "approved" | "rejected" | "cancelled";
+
+export interface DemoHumanReview {
+  id: string;
+  query: string;
+  proposedAction: string;
+  reason: string;
+  status: DemoReviewStatus;
+  isDemo: true;
+  version: number;
+  createdAt: string;
+  decidedAt?: string;
 }
 
 export interface ConversationCheckpoint {
@@ -66,6 +87,7 @@ export interface ConversationCheckpoint {
   personalizationEnabled?: boolean;
   correctionRevision?: number;
   complaint?: ComplaintWorkflowState;
+  demoReview?: DemoHumanReview;
 }
 
 export type ComplaintType =
@@ -165,6 +187,7 @@ export interface AgentResponse {
     interests?: string[];
   } | null;
   complaintWorkflow?: ComplaintWorkflow;
+  demoReview?: DemoHumanReview;
   conversationId?: number;
   checkpoint?: ConversationCheckpoint;
   explanation?: {

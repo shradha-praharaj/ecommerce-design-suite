@@ -67,11 +67,30 @@ historical sample orders remain demonstrable:
 - `Completed` is treated as the application's legacy delivered status.
 - The current order schema has no delivery timestamp, so order creation time is
   used as a documented proxy.
+- Newly placed demo orders start as `Processing`. On the first owned order read
+  after seven minutes, the server lazily advances them to `Delivered`, keeping
+  the demonstrated delivery window within 5-10 minutes without relying on an
+  in-memory timer that would disappear on server restart.
 - A delayed delivery can be escalated for human review.
 - A requested replacement must be in stock.
 - No request is automatically refunded, approved, or resolved.
 
 This is not a trained predictive model and should not be represented as one.
+
+## Simulated Human Intervention
+
+Requests such as "human intervention," "talk to a human," and common
+misspellings enter an explicitly labelled demo-review state. The card contains
+the exact query, the proposed simulated action, and the review reason. Approve,
+reject, and cancel controls are bound to a unique review ID and become
+non-repeatable after the first decision.
+
+The simulated result is not stored as a real complaint decision and does not
+approve a refund or mutate an order. Authenticated review state is retained in
+the conversation checkpoint; anonymous state remains browser-session-only. This
+is a demonstration of a human-in-the-loop interaction, not a live support
+handoff. A production implementation requires a separate authenticated support
+identity, assignment queue, notifications, and audited authorization.
 
 ## Database Change Plan
 
@@ -116,6 +135,11 @@ All endpoints require authenticated ownership.
 
 Failure demonstration: use an out-of-stock item and show that the recommendation
 changes to human review rather than fabricating replacement availability.
+
+Human-intervention demonstration: tell the chatbot "Human intervention
+required," then use **Simulate approval**, **Simulate rejection**, or **Cancel
+demo review**. Verify that the outcome is labelled as simulated and does not
+change a real order or payment.
 
 ## Remaining P2/P3 Scope
 

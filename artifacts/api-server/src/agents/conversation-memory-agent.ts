@@ -7,6 +7,7 @@ import {
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { ConversationCheckpoint } from "./types.js";
 import { privacyGuard } from "./privacy-guard.js";
+import { parseDemoHumanReview } from "../services/human-review.js";
 
 const MAX_RESTORED_MESSAGES = 24;
 
@@ -39,6 +40,7 @@ function normalizeCheckpoint(
     answers: state.answers ?? {},
     nextQuestion: state.nextQuestion ?? null,
     complaint: state.complaint,
+    demoReview: parseDemoHumanReview(state.demoReview) ?? undefined,
     personalizationEnabled: state.personalizationEnabled !== false,
     correctionRevision:
       typeof state.correctionRevision === "number"

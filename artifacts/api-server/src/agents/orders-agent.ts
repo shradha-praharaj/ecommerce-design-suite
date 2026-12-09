@@ -1,11 +1,12 @@
-import { db, ordersTable, orderItemsTable, productsTable } from '@workspace/db';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { db, ordersTable, orderItemsTable, productsTable } from "@workspace/db";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { advanceDemoDeliveries } from "../services/demo-delivery.js";
 import type {
   Agent,
   AgentContext,
   AgentResponse,
   ParsedIntent,
-} from './types.js';
+} from "./types.js";
 
 // Extract a specific order ID if mentioned in the message
 function extractOrderId(message: string): number | null {
@@ -71,7 +72,7 @@ async function attachProductNames(rows: OrderRow[]): Promise<OrderSummary[]> {
     status: row.status,
     createdAt: row.createdAt.toISOString(),
     address: row.shippingAddress,
-    products: productsByOrder.get(row.id) ?? ['Purchased items'],
+    products: productsByOrder.get(row.id) ?? ["Purchased items"],
   }));
 }
 
@@ -81,6 +82,7 @@ async function loadOrdersForUser(
   userId: number,
   limit = 10,
 ): Promise<OrderSummary[]> {
+  await advanceDemoDeliveries(userId);
   const rows = await db
     .select({
       id: ordersTable.id,
@@ -101,6 +103,7 @@ async function loadOrderForUser(
   userId: number,
   orderId: number,
 ): Promise<OrderSummary | null> {
+  await advanceDemoDeliveries(userId);
   const rows = await db
     .select({
       id: ordersTable.id,
@@ -118,7 +121,7 @@ async function loadOrderForUser(
 }
 
 export class OrdersAgent implements Agent {
-  name = 'OrdersAgent';
+  name = "OrdersAgent";
 
   async execute(
     ctx: AgentContext,
@@ -136,11 +139,11 @@ export class OrdersAgent implements Agent {
       };
     }
 
-    const name = userContext.name ? `, ${userContext.name}` : '';
+    const name = userContext.name ? `, ${userContext.name}` : "";
     const orders = await loadOrdersForUser(userId);
 
     // ── Return / Refund / Exchange request ─────────────────────────────────
-    if (isReturnIntent(message) || parsed.reply === 'return') {
+    if (isReturnIntent(message) || parsed.reply === "return") {
       if (!orders.length) {
         return {
           reply:
@@ -148,7 +151,7 @@ export class OrdersAgent implements Agent {
             `You don't have any recent orders to return. If you made a purchase, please check your email confirmation or contact our support team.`,
           products: [],
           orders: [],
-          followUp: ['What can I buy today?', 'Show trending products'],
+          followUp: ["What can I buy today?", "Show trending products"],
           userContext: {
             name: userContext.name,
             recentOrderCount: 0,
@@ -158,14 +161,14 @@ export class OrdersAgent implements Agent {
       }
 
       const eligibleOrders = orders.filter(
-        (o) => o.status === 'Delivered' || o.status === 'delivered',
+        (o) => o.status === "Delivered" || o.status === "delivered",
       );
 
       let reply = `🔄 **Returns & Refunds${name}**\n\n`;
       if (eligibleOrders.length > 0) {
         reply += `Here are your **delivered orders** eligible for return:\n\n`;
         eligibleOrders.forEach((o) => {
-          reply += `• **Order #${o.id}** — ₹${o.totalAmount} _(${o.products.join(', ')})_\n`;
+          reply += `• **Order #${o.id}** — ₹${o.totalAmount} _(${o.products.join(", ")})_\n`;
         });
         reply += `\n**To initiate a return**: Go to **[My Orders](/orders)** → Click the order → Tap **"Request Return"**.\n`;
         reply += `Returns are processed within **2–3 business days** after pickup.`;
@@ -180,9 +183,9 @@ export class OrdersAgent implements Agent {
         products: [],
         orders,
         followUp: [
-          'Show all my orders',
-          'Track my delivery',
-          'Browse new products',
+          "Show all my orders",
+          "Track my delivery",
+          "Browse new products",
         ],
         userContext: {
           name: userContext.name,
@@ -200,7 +203,7 @@ export class OrdersAgent implements Agent {
         return {
           reply:
             `📦 **Order #${found.id} Status${name}**\n\n` +
-            `**Items**: ${found.products.join(', ')}\n` +
+            `**Items**: ${found.products.join(", ")}\n` +
             `**Total**: ₹${found.totalAmount}\n` +
             `**Status**: ${found.status}\n\n` +
             `View full invoice and tracking → [Order Details](/order/${found.id})`,
@@ -208,8 +211,8 @@ export class OrdersAgent implements Agent {
           orders: [found],
           followUp: [
             `View Order #${found.id} Details`,
-            'Show all my orders',
-            'Track another order',
+            "Show all my orders",
+            "Track another order",
           ],
           userContext: {
             name: userContext.name,
@@ -224,7 +227,7 @@ export class OrdersAgent implements Agent {
             `It may belong to a different account, or the order number may be incorrect. Here are your recent orders instead:`,
           products: [],
           orders,
-          followUp: ['Show all my orders', 'Help me find a product'],
+          followUp: ["Show all my orders", "Help me find a product"],
           userContext: {
             name: userContext.name,
             recentOrderCount: orders.length,
@@ -239,9 +242,9 @@ export class OrdersAgent implements Agent {
       ? orders
           .map(
             (o) =>
-              `• **Order #${o.id}**: ${o.products.join(', ')} — ₹${o.totalAmount} *(${o.status})*`,
+              `• **Order #${o.id}**: ${o.products.join(", ")} — ₹${o.totalAmount} *(${o.status})*`,
           )
-          .join('\n')
+          .join("\n")
       : `You haven't placed any orders yet${name}. Browse our collection and find something you love! 🛍️`;
 
     const reply = orders.length
@@ -253,8 +256,8 @@ export class OrdersAgent implements Agent {
       products: [],
       orders,
       followUp: orders.length
-        ? ['Track delivery status', 'Request a return', 'Continue shopping']
-        : ['Show trending products', 'Help me pick a mobile'],
+        ? ["Track delivery status", "Request a return", "Continue shopping"]
+        : ["Show trending products", "Help me pick a mobile"],
       userContext: userId
         ? {
             name: userContext.name,

@@ -19,6 +19,7 @@ import {
   type OwnedComplaintItem,
   type OwnedComplaintOrder,
 } from "../services/complaint-store.js";
+import { isHumanReviewRequest } from "../services/human-review.js";
 
 function userSummary(ctx: AgentContext) {
   return ctx.userId
@@ -97,7 +98,7 @@ function isCancellation(message: string): boolean {
 }
 
 function isHumanEscalation(message: string): boolean {
-  return /human|support|agent|escalat/.test(message.toLowerCase());
+  return isHumanReviewRequest(message);
 }
 
 export class ComplaintResolutionAgent implements Agent {

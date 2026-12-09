@@ -7,6 +7,7 @@
  */
 import type { AIChatResponseCheckpoint } from './aIChatResponseCheckpoint';
 import type { ComplaintWorkflow } from './complaintWorkflow';
+import type { DemoHumanReview } from './demoHumanReview';
 import type { Order } from './order';
 import type { Product } from './product';
 
@@ -19,6 +20,7 @@ export interface AIChatResponse {
   manualSearchMode?: boolean;
   followUp?: string[];
   complaintWorkflow?: ComplaintWorkflow;
+  demoReview?: DemoHumanReview;
   conversationId?: number;
   checkpoint?: AIChatResponseCheckpoint;
   response?: string;

@@ -15,6 +15,7 @@ import type {
 } from "../agents/types.js";
 import type { ComplaintPolicyEvaluation } from "./complaint-policy.js";
 import { ACTIVE_COMPLAINT_STATUSES } from "./complaint-policy.js";
+import { advanceDemoDeliveries } from "./demo-delivery.js";
 
 export interface OwnedComplaintItem {
   orderItemId: number;
@@ -88,6 +89,7 @@ async function findOwnedOrder(
   userId: number,
   orderId: number,
 ): Promise<OwnedComplaintOrder | null> {
+  await advanceDemoDeliveries(userId);
   const rows = await db
     .select({
       orderId: ordersTable.id,
@@ -250,13 +252,15 @@ async function transitionComplaint(
 }
 
 export const complaintRepository: ComplaintRepository = {
-  listRecentOrders: async (userId, limit = 5) =>
-    db
+  listRecentOrders: async (userId, limit = 5) => {
+    await advanceDemoDeliveries(userId);
+    return db
       .select({ id: ordersTable.id, status: ordersTable.status })
       .from(ordersTable)
       .where(eq(ordersTable.userId, userId))
       .orderBy(desc(ordersTable.createdAt))
-      .limit(limit),
+      .limit(limit);
+  },
   findOwnedOrder,
   create: createComplaint,
   list: async (userId) => {

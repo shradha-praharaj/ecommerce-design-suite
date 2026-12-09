@@ -984,6 +984,13 @@ components:
           type: string
         personalizationEnabled:
           type: boolean
+        demoReviewAction:
+          type: string
+          enum: [approve, reject, cancel]
+        demoReviewRequestId:
+          type: string
+        demoReviewState:
+          $ref: "#/components/schemas/DemoHumanReview"
 
     AIChatResponse:
       type: object
@@ -1010,6 +1017,8 @@ components:
           items: { type: string }
         complaintWorkflow:
           $ref: "#/components/schemas/ComplaintWorkflow"
+        demoReview:
+          $ref: "#/components/schemas/DemoHumanReview"
         conversationId:
           type: integer
         checkpoint:
@@ -1017,6 +1026,46 @@ components:
           additionalProperties: true
         response:
           type: string
+
+    DemoHumanReview:
+      type: object
+      required:
+        - id
+        - query
+        - proposedAction
+        - reason
+        - status
+        - isDemo
+        - version
+        - createdAt
+      properties:
+        id:
+          type: string
+          pattern: "^DEMO-[A-Z0-9]{8}$"
+        query:
+          type: string
+          maxLength: 2000
+        proposedAction:
+          type: string
+          maxLength: 500
+        reason:
+          type: string
+          maxLength: 500
+        status:
+          type: string
+          enum: [pending, approved, rejected, cancelled]
+        isDemo:
+          type: boolean
+          const: true
+        version:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type: string
+          format: date-time
 
     ComplaintType:
       type: string

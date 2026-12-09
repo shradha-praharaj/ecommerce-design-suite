@@ -383,6 +383,21 @@ The chatbot renders this data through `ComplaintWorkflowCard.tsx`, including a
 native labeled progress element, eligibility badge, stock status,
 recommendation, confirmation chips, and the final `CMP-...` reference.
 
+### Simulated Human Intervention
+
+An explicit human-intervention request is handled by the Responsible AI layer
+before normal specialist routing. The request is frozen into a uniquely
+identified demo review containing the customer query, proposed action, reason,
+and version. A `DemoHumanReviewCard` presents simulate-approval, simulate-
+rejection, and cancel controls; it never contacts a real support desk.
+
+For authenticated chats the pending and final review state is stored in the
+versioned conversation checkpoint. Anonymous chats carry only the labelled demo
+snapshot in browser session state. A decision is bound to the review ID, cannot
+overwrite a completed state, and is restored safely for conversation resume.
+The UI and API both state that the outcome is simulated and cannot mutate
+payments, refunds, inventory, orders, or complaint authorization.
+
 See [`COMPLAINT-RESOLUTION-ARCHITECTURE.md`](COMPLAINT-RESOLUTION-ARCHITECTURE.md)
 for the complete security boundaries, database rollout plan, and MBA KPI/demo
 mapping.
@@ -429,6 +444,7 @@ mapping.
 - **Complaint ownership**: Every complaint operation derives `userId` from the verified JWT and filters order, item, and complaint records by ownership.
 - **Policy authority**: Complaint eligibility and inventory decisions are deterministic; LLM output cannot override them.
 - **Payment isolation**: Complaint confirmation never invokes refund or payment services.
+- **Simulated human approval**: Demo decisions are request-ID bound, idempotent, and disconnected from payment, order, inventory, and complaint status mutations.
 - **Auditability**: Complaint status transitions are recorded in `complaint_status_history`.
 
 ## Conversation Memory & Responsible AI
@@ -443,6 +459,8 @@ mapping.
 8. Complaint checkpoints retain the selected order, item, requested resolution,
    recommended resolution, and workflow stage so the customer does not need to
    repeat the issue.
+9. Demo human-review checkpoints retain the review ID, query, proposed action,
+   status, and revision without representing the outcome as staff approval.
 
 ### Confirmed Cart Handoff
 

@@ -1,19 +1,21 @@
-import { Router } from 'express';
-import { db, ordersTable, orderItemsTable, productsTable } from '@workspace/db';
-import { eq, desc, and } from 'drizzle-orm';
+import { Router } from "express";
+import { db, ordersTable, orderItemsTable, productsTable } from "@workspace/db";
+import { eq, desc, and } from "drizzle-orm";
 
-import { getAuthUserId } from '../lib/crypto.js';
+import { getAuthUserId } from "../lib/crypto.js";
+import { advanceDemoDeliveries } from "../services/demo-delivery.js";
 
 export const ordersRouter = Router();
 
 // GET /api/orders — List all orders for logged in user with line items & product snapshots
-ordersRouter.get('/orders', async (req, res) => {
+ordersRouter.get("/orders", async (req, res) => {
   const userId = getAuthUserId(req);
   if (!userId) {
-    return res.status(401).json({ message: 'Unauthorized' });
+    return res.status(401).json({ message: "Unauthorized" });
   }
 
   try {
+    await advanceDemoDeliveries(userId);
     const userOrders = await db
       .select()
       .from(ordersTable)
@@ -40,7 +42,9 @@ ordersRouter.get('/orders', async (req, res) => {
 
         return {
           id: o.id,
-          subtotalAmount: o.subtotalAmount ? Number(o.subtotalAmount) : Number(o.totalAmount),
+          subtotalAmount: o.subtotalAmount
+            ? Number(o.subtotalAmount)
+            : Number(o.totalAmount),
           productDiscountAmount: Number(o.productDiscountAmount ?? 0),
           couponDiscountAmount: Number(o.couponDiscountAmount ?? 0),
           shippingAmount: Number(o.shippingAmount ?? 0),
@@ -60,7 +64,10 @@ ordersRouter.get('/orders', async (req, res) => {
               ? {
                   ...it.product,
                   price: Number(it.product.price),
-                  originalPrice: it.product.originalPrice != null ? Number(it.product.originalPrice) : null,
+                  originalPrice:
+                    it.product.originalPrice != null
+                      ? Number(it.product.originalPrice)
+                      : null,
                   rating: Number(it.product.rating),
                 }
               : null,
@@ -71,31 +78,32 @@ ordersRouter.get('/orders', async (req, res) => {
 
     return res.status(200).json(formattedOrders);
   } catch (error) {
-    console.error('Orders error:', error);
-    return res.status(500).json({ message: 'Internal server error' });
+    console.error("Orders error:", error);
+    return res.status(500).json({ message: "Internal server error" });
   }
 });
 
 // GET /api/orders/:id — Detailed view for a single order
-ordersRouter.get('/orders/:id', async (req, res) => {
+ordersRouter.get("/orders/:id", async (req, res) => {
   const userId = getAuthUserId(req);
   if (!userId) {
-    return res.status(401).json({ message: 'Unauthorized' });
+    return res.status(401).json({ message: "Unauthorized" });
   }
   const orderId = parseInt(req.params.id, 10);
 
   if (isNaN(orderId)) {
-    return res.status(400).json({ message: 'Invalid order ID' });
+    return res.status(400).json({ message: "Invalid order ID" });
   }
 
   try {
+    await advanceDemoDeliveries(userId);
     const [order] = await db
       .select()
       .from(ordersTable)
       .where(and(eq(ordersTable.id, orderId), eq(ordersTable.userId, userId)));
 
     if (!order) {
-      return res.status(404).json({ message: 'Order not found' });
+      return res.status(404).json({ message: "Order not found" });
     }
 
     const items = await db
@@ -112,7 +120,9 @@ ordersRouter.get('/orders/:id', async (req, res) => {
 
     return res.status(200).json({
       id: order.id,
-      subtotalAmount: order.subtotalAmount ? Number(order.subtotalAmount) : Number(order.totalAmount),
+      subtotalAmount: order.subtotalAmount
+        ? Number(order.subtotalAmount)
+        : Number(order.totalAmount),
       productDiscountAmount: Number(order.productDiscountAmount ?? 0),
       couponDiscountAmount: Number(order.couponDiscountAmount ?? 0),
       shippingAmount: Number(order.shippingAmount ?? 0),
@@ -132,14 +142,17 @@ ordersRouter.get('/orders/:id', async (req, res) => {
           ? {
               ...it.product,
               price: Number(it.product.price),
-              originalPrice: it.product.originalPrice != null ? Number(it.product.originalPrice) : null,
+              originalPrice:
+                it.product.originalPrice != null
+                  ? Number(it.product.originalPrice)
+                  : null,
               rating: Number(it.product.rating),
             }
           : null,
       })),
     });
   } catch (error) {
-    console.error('Order detail error:', error);
-    return res.status(500).json({ message: 'Internal server error' });
+    console.error("Order detail error:", error);
+    return res.status(500).json({ message: "Internal server error" });
   }
 });

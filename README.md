@@ -18,7 +18,7 @@
 - **Modern E-Commerce UI**: Built with React 19, Tailwind CSS v4, Radix UI primitives, Lucide icons, and Framer Motion micro-animations.
 - **Product Discovery**: Fast full-text product search, category filters, price sliders, time-limited flash deals, and sort parameters (`price`, `rating`, `newest`).
 - **Interactive Product Detail Pages (PDP)**: High-res image gallery with thumbnail switches, dynamic inventory badges, specifications grid, and verified customer star reviews.
-- **Seamless Cart & Checkout**: Slide-out drawer & full cart view, promo code support (`BUILD50K`, `TECH20`, `GAMING10`), address modal, instant order placement, and order confirmation.
+- **Seamless Cart & Checkout**: Slide-out drawer & full cart view, promo code support (`BUILD50K`, `TECH20`, `GAMING10`), address modal, instant order placement, and a seven-minute simulated delivery transition.
 - **Dedicated Order Details & Tax Invoice System (`/order/:id`)**: Detailed line-item product cards, 4-stage live shipment tracker, price breakdown with promo coupon savings, and 1-click **Printable Tax Invoice Modal (`#INV-5`)**.
 - **AI Complaint Resolution**: Authenticated order verification, deterministic demonstration policy evaluation, live replacement-stock checks, explicit confirmation, auditable complaint references, cancellation, and status retrieval.
 
@@ -32,6 +32,7 @@
   - 📦 **Order Tracking Agent**: Looks up status and line items for historical user orders.
   - ⚖️ **Comparison Agent**: Side-by-side feature comparisons between electronics.
   - 🛡️ **Complaint Resolution Agent**: Verified post-purchase workflows for damaged, wrong, missing, delayed, or defective items, with human-review and duplicate-request safeguards.
+  - 👤 **Simulated Human Review**: Request-ID-bound approve, reject, and cancel demonstrations with explicit warnings and no order or payment mutation.
 
 ### 🎯 3. Personalization & Recommendation Engine
 

@@ -6,14 +6,15 @@ import {
   productsTable,
   chatCheckpointsTable,
   chatConversationsTable,
-} from '@workspace/db';
-import { eq, desc, inArray, and } from 'drizzle-orm';
+} from "@workspace/db";
+import { eq, desc, inArray, and } from "drizzle-orm";
 import type {
   UserContext,
   UserPreferenceProfileSummary,
   IncompleteSessionSummary,
-} from './types.js';
-import { loadUserPreferenceProfile } from './user-preference-engine.js';
+} from "./types.js";
+import { loadUserPreferenceProfile } from "./user-preference-engine.js";
+import { advanceDemoDeliveries } from "../services/demo-delivery.js";
 
 export async function loadLastIncompleteCheckpoint(
   userId: number,
@@ -48,26 +49,26 @@ export async function loadLastIncompleteCheckpoint(
     // Check if there is an actionable in-progress advisor session
     if (
       state.activeAgent &&
-      (state.activeAgent === 'GamingBuildAdvisorAgent' ||
-        state.activeAgent === 'GuidedProductAdvisorAgent' ||
+      (state.activeAgent === "GamingBuildAdvisorAgent" ||
+        state.activeAgent === "GuidedProductAdvisorAgent" ||
         state.goal ||
         state.category)
     ) {
-      let summaryText = 'your custom product recommendations';
+      let summaryText = "your custom product recommendations";
       if (
-        state.activeAgent === 'GamingBuildAdvisorAgent' ||
-        state.goal === 'pc_build' ||
-        state.goal === 'gaming_pc_build'
+        state.activeAgent === "GamingBuildAdvisorAgent" ||
+        state.goal === "pc_build" ||
+        state.goal === "gaming_pc_build"
       ) {
         summaryText = state.budgetMax
-          ? `your gaming PC build within ₹${Number(state.budgetMax).toLocaleString('en-IN')}`
-          : 'your custom gaming PC build';
+          ? `your gaming PC build within ₹${Number(state.budgetMax).toLocaleString("en-IN")}`
+          : "your custom gaming PC build";
       } else if (state.category) {
         summaryText = `finding the best ${state.category} for you`;
       }
 
       return {
-        goal: state.goal || 'recommendation',
+        goal: state.goal || "recommendation",
         activeAgent: state.activeAgent,
         category: state.category,
         answers: state.answers || {},
@@ -79,7 +80,7 @@ export async function loadLastIncompleteCheckpoint(
 
     return null;
   } catch (err) {
-    console.warn('Could not check incomplete checkpoints:', err);
+    console.warn("Could not check incomplete checkpoints:", err);
     return null;
   }
 }
@@ -93,11 +94,12 @@ export async function loadUserContext(
   if (!userId) return userContext;
 
   try {
+    await advanceDemoDeliveries(userId);
     const [user] = await db
       .select({ name: usersTable.name })
       .from(usersTable)
       .where(eq(usersTable.id, userId));
-    if (user) userContext.name = user.name.split(' ')[0];
+    if (user) userContext.name = user.name.split(" ")[0];
 
     // If personalization is disabled, return basic identity without profiling
     if (!personalizationEnabled) {
@@ -170,7 +172,7 @@ export async function loadUserContext(
       products:
         orderMap[order.id].products.length > 0
           ? orderMap[order.id].products
-          : ['Purchased items'],
+          : ["Purchased items"],
     }));
 
     userContext.interests = Array.from(categorySet);
@@ -184,7 +186,7 @@ export async function loadUserContext(
         useCases: (rawProfile.useCases as string[]) || [],
         priceRange: rawProfile.priceRange as any,
         personaHint: rawProfile.personaHint,
-        giftBuyerScore: parseFloat(rawProfile.giftBuyerScore || '0'),
+        giftBuyerScore: parseFloat(rawProfile.giftBuyerScore || "0"),
         conversationSignals: (rawProfile.conversationSignals as string[]) || [],
       };
       // Merge top categories and brands into interests if not already present
@@ -202,9 +204,8 @@ export async function loadUserContext(
       userContext.incompleteCheckpoint = incompleteCheckpoint;
     }
   } catch (e) {
-    console.warn('Could not fetch user context:', e);
+    console.warn("Could not fetch user context:", e);
   }
 
   return userContext;
 }
-
