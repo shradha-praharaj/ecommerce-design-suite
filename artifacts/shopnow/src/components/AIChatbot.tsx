@@ -22,6 +22,7 @@ import {
   MicOff,
   ShieldCheck,
   ShieldOff,
+  UserRound,
 } from "lucide-react";
 import {
   useAddToCart,
@@ -92,6 +93,11 @@ const QUICK_ACTIONS = [
     icon: ShieldCheck,
     label: "Report Issue",
     query: "My order arrived damaged. I want a replacement.",
+  },
+  {
+    icon: UserRound,
+    label: "Talk to Human",
+    query: "Talk to a human",
   },
   { icon: MapPin, label: "My Address", query: "What's my delivery address?" },
   {
@@ -164,7 +170,11 @@ function createClientMessageId(): string {
 
 function demoDecisionFromLabel(message: string): DemoReviewDecision | null {
   const normalized = message.trim().toLowerCase();
-  if (/^(?:simulate\s+)?approval$|^approve(?:\s+request)?$/.test(normalized)) {
+  if (
+    /^(?:simulate\s+)?approval$|^approve(?:\s+(?:request|for\s+demo))?$/.test(
+      normalized,
+    )
+  ) {
     return "approve";
   }
   if (/^(?:simulate\s+)?rejection$|^reject(?:\s+request)?$/.test(normalized)) {
@@ -827,7 +837,7 @@ export function AIChatbot({ variant = "header" }: AIChatbotProps) {
 
     const label =
       decision === "approve"
-        ? "Simulate approval"
+        ? "Approve for demo"
         : decision === "reject"
           ? "Simulate rejection"
           : "Cancel demo review";
@@ -1207,13 +1217,66 @@ export function AIChatbot({ variant = "header" }: AIChatbotProps) {
                                   </Link>
                                 )}
                                 {msg.requiresHumanReview && !msg.demoReview && (
-                                  <div
-                                    role="status"
-                                    className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
+                                  <section
+                                    className="mt-3 ml-9 w-[calc(100%-2.25rem)] overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm dark:border-amber-800/60 dark:bg-neutral-900"
+                                    aria-label="Human handoff"
                                   >
-                                    Human review requested. Do not submit
-                                    payment until it is complete.
-                                  </div>
+                                    <div className="flex items-start gap-3 border-b border-amber-100 bg-amber-50 px-3.5 py-3 dark:border-amber-900/60 dark:bg-amber-950/30">
+                                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-200">
+                                        <UserRound size={16} aria-hidden="true" />
+                                      </span>
+                                      <div className="min-w-0">
+                                        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-300">
+                                          Human handoff
+                                        </p>
+                                        <h3
+                                          className="mt-0.5 text-sm font-bold text-neutral-950 dark:text-neutral-100"
+                                        >
+                                          A human review is recommended
+                                        </h3>
+                                      </div>
+                                    </div>
+                                    <div className="p-3.5">
+                                      <p className="text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">
+                                        The AI has prepared your request details.
+                                        A simulated support handoff lets you preview
+                                        approval, rejection, or cancellation.
+                                      </p>
+                                      <div
+                                        className="mt-3 grid grid-cols-2 gap-2"
+                                        aria-label="Human handoff options"
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleQuickAction("Talk to a human")
+                                          }
+                                          disabled={chatMutation.isPending}
+                                          className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-amber-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 disabled:cursor-not-allowed disabled:opacity-60"
+                                        >
+                                          <UserRound size={14} aria-hidden="true" />
+                                          Request review
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setTimeout(
+                                              () => inputRef.current?.focus(),
+                                              80,
+                                            )
+                                          }
+                                          className="min-h-10 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs font-bold text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                                        >
+                                          Continue with AI
+                                        </button>
+                                      </div>
+                                      <p className="mt-2 text-[10px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+                                        Demonstration only: no real support agent
+                                        is connected and no order or payment change
+                                        will be made.
+                                      </p>
+                                    </div>
+                                  </section>
                                 )}
                               </div>
                             </div>
@@ -1223,6 +1286,9 @@ export function AIChatbot({ variant = "header" }: AIChatbotProps) {
                         {msg.complaintWorkflow && (
                           <ComplaintWorkflowCard
                             workflow={msg.complaintWorkflow}
+                            onRequestHumanReview={() =>
+                              handleQuickAction("Talk to a human")
+                            }
                           />
                         )}
 
@@ -1389,11 +1455,9 @@ export function AIChatbot({ variant = "header" }: AIChatbotProps) {
                                     ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400"
                                     : "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400";
                               return (
-                                <Link
+                                <div
                                   key={order.id}
-                                  href="/orders"
-                                  onClick={() => setIsOpen(false)}
-                                  className="block bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 p-3 rounded-xl shadow-sm hover:shadow-md hover:border-indigo-300 dark:hover:border-indigo-700 transition-all cursor-pointer"
+                                  className="bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 p-3 rounded-xl shadow-sm transition-all"
                                 >
                                   <div className="flex items-center justify-between mb-1.5">
                                     <span className="text-xs font-bold text-neutral-900 dark:text-neutral-100">
@@ -1426,7 +1490,29 @@ export function AIChatbot({ variant = "header" }: AIChatbotProps) {
                                       ).toLocaleString("en-IN")}
                                     </span>
                                   </div>
-                                </Link>
+                                  <div className="mt-3 grid grid-cols-2 gap-2">
+                                    <Link
+                                      href={`/orders/${order.id}`}
+                                      onClick={() => setIsOpen(false)}
+                                      className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-neutral-300 px-2.5 py-2 text-[11px] font-bold text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                                    >
+                                      View order
+                                      <ChevronRight size={12} aria-hidden="true" />
+                                    </Link>
+                                    <button
+                                      type="button"
+                                      disabled={chatMutation.isPending}
+                                      onClick={() =>
+                                        handleQuickAction(
+                                          `Raise a complaint for Order #${order.id}`,
+                                        )
+                                      }
+                                      className="inline-flex min-h-9 items-center justify-center rounded-lg bg-amber-600 px-2.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-amber-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 disabled:cursor-not-allowed disabled:opacity-60"
+                                    >
+                                      Raise complaint
+                                    </button>
+                                  </div>
+                                </div>
                               );
                             })}
                             <Link
@@ -1870,8 +1956,12 @@ export function AIChatbot({ variant = "header" }: AIChatbotProps) {
                 onSubmit={handleSubmit}
                 className="p-2.5 sm:p-3 lg:p-4 bg-white dark:bg-neutral-900 border-t border-neutral-200 dark:border-neutral-800 shrink-0"
               >
+                <label htmlFor="shopnow-chat-message" className="sr-only">
+                  Chat message
+                </label>
                 <div className="relative flex items-center gap-2">
                   <input
+                    id="shopnow-chat-message"
                     ref={inputRef}
                     type="text"
                     value={input}
@@ -1929,6 +2019,11 @@ export function AIChatbot({ variant = "header" }: AIChatbotProps) {
                         (!input.trim() && compareProducts.length === 0) ||
                         chatMutation.isPending ||
                         compareLoading
+                      }
+                      aria-label={
+                        compareProducts.length > 0
+                          ? "Compare selected products"
+                          : "Send chat message"
                       }
                       className="h-full aspect-square flex items-center justify-center bg-indigo-600 hover:bg-indigo-700 text-white rounded-full transition-colors disabled:opacity-40 group"
                       title={

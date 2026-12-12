@@ -88,6 +88,27 @@ describe("ResponsibleAIAgent demo human review", () => {
     assert.equal(response?.demoReview?.query, "Human intervention required");
   });
 
+  it("records a policy or inventory condition as the demo review reason", async () => {
+    const response = await agent().handle(
+      context("Talk to a human", {
+        checkpoint: {
+          version: 3,
+          complaint: {
+            stage: "awaiting_confirmation",
+            complaintType: "REPLACEMENT_REQUEST",
+            requestedResolution: "HUMAN_REVIEW",
+            recommendedResolution: "HUMAN_REVIEW",
+          },
+        },
+      }),
+    );
+
+    assert.match(
+      response?.demoReview?.reason ?? "",
+      /policy or inventory check requires human judgment/i,
+    );
+  });
+
   it("applies a structured approval once and with an explicit demo result", async () => {
     const review = pendingReview();
     const response = await agent().handle(

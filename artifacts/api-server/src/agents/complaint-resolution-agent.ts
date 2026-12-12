@@ -212,24 +212,44 @@ export class ComplaintResolutionAgent implements Agent {
       (isHumanEscalation(ctx.message) ? "HUMAN_REVIEW" : undefined) ??
       existing?.requestedResolution ??
       classification?.requestedResolution;
-    const orderId = existing?.orderId ?? extractOrderId(ctx.message);
-    const description = existing?.description ?? ctx.message.trim();
+    const mentionedOrderId = extractOrderId(ctx.message);
+    const orderId = mentionedOrderId ?? existing?.orderId;
+    const orderChanged =
+      mentionedOrderId !== null &&
+      existing?.orderId !== undefined &&
+      mentionedOrderId !== existing.orderId;
+    const description =
+      existing?.complaintType && existing.description
+        ? existing.description
+        : ctx.message.trim();
 
     if (!complaintType || !requestedResolution) {
       return {
         ...responseBase(
           ctx,
-          "I can help with a damaged, wrong, missing, delayed, or defective item. Tell me what happened and include the order number.",
+          orderId
+            ? `I opened a complaint flow for Order #${orderId}. What happened: damaged, wrong item, missing item, delayed delivery, or defective product?`
+            : "I can help with a damaged, wrong, missing, delayed, or defective item. Tell me what happened and include the order number.",
           {
             stage: "analysis",
             currentStep: 1,
+            orderId: orderId ?? undefined,
           },
         ),
         checkpoint: {
           ...(ctx.checkpoint ?? { version: 1 }),
           activeAgent: "complaint_resolution",
+          complaint: {
+            stage: orderId ? "awaiting_issue" : "awaiting_order",
+            orderId: orderId ?? undefined,
+          },
         },
-        followUp: ["My order arrived damaged", "I received the wrong product"],
+        followUp: [
+          "My item arrived damaged",
+          "I received the wrong item",
+          "An item is missing",
+          "Delivery is delayed",
+        ],
       };
     }
 
@@ -308,7 +328,11 @@ export class ComplaintResolutionAgent implements Agent {
         };
       }
 
-      const item = selectOrderItem(order, ctx.message, existing?.orderItemId);
+      const item = selectOrderItem(
+        order,
+        ctx.message,
+        orderChanged ? undefined : existing?.orderItemId,
+      );
       if (!item) {
         return {
           ...responseBase(

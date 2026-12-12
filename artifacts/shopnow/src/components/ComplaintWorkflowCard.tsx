@@ -37,14 +37,20 @@ const LABELS: Record<string, string> = {
 
 export function ComplaintWorkflowCard({
   workflow,
+  onRequestHumanReview,
 }: {
   workflow: ComplaintWorkflow;
+  onRequestHumanReview?: () => void;
 }) {
   const cancelled = workflow.stage === "cancelled";
   const created = workflow.stage === "created";
   const ineligible =
     workflow.stage === "ineligible" ||
     workflow.recommendation?.resolution === "INELIGIBLE";
+  const needsHumanReview =
+    ineligible ||
+    workflow.recommendation?.requiresHumanReview ||
+    workflow.recommendation?.resolution === "HUMAN_REVIEW";
 
   return (
     <section
@@ -213,6 +219,30 @@ export function ComplaintWorkflowCard({
             <p className="mt-1 text-[11px] leading-relaxed text-neutral-600 dark:text-neutral-300">
               {workflow.recommendation.reason}
             </p>
+          </div>
+        )}
+
+        {needsHumanReview && !created && !cancelled && (
+          <div
+            className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/30"
+            role="status"
+          >
+            <p className="text-xs font-bold text-amber-950 dark:text-amber-100">
+              Human intervention is required
+            </p>
+            <p className="mt-1 text-[11px] leading-relaxed text-amber-900 dark:text-amber-200">
+              Human review is required for this policy or inventory exception.
+              It can be reviewed through the simulated demo approval flow.
+            </p>
+            {onRequestHumanReview && (
+              <button
+                type="button"
+                onClick={onRequestHumanReview}
+                className="mt-3 inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-amber-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+              >
+                Request demo human review
+              </button>
+            )}
           </div>
         )}
 

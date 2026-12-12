@@ -92,6 +92,14 @@ export function isComplaintIntent(message: string): boolean {
   if (/complaint.*status|status.*complaint|my complaints/i.test(message)) {
     return true;
   }
+  if (
+    extractOrderId(message) !== null &&
+    /\b(?:raise|report|open|start|create)\b.*\b(?:complaint|issue)\b|\bcomplaint\b.*\border\b/i.test(
+      message,
+    )
+  ) {
+    return true;
+  }
   return (
     classifyComplaint(message) !== null &&
     (extractOrderId(message) !== null ||

@@ -28,7 +28,7 @@ export function demoReviewDecisionFromMessage(
 ): DemoReviewDecision | null {
   const normalized = message.trim().toLowerCase();
   if (
-    /^(?:simulate(?:d)?\s+)?(?:approve|approval)(?:\s+review|\s+request)?[.!]?$/i.test(
+    /^(?:simulate(?:d)?\s+)?(?:approve|approval)(?:\s+review|\s+request|\s+for\s+demo)?[.!]?$/i.test(
       normalized,
     )
   ) {

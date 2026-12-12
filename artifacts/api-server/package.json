@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "cross-env NODE_ENV=development concurrently --kill-others-on-fail --names build,server \"pnpm run build:watch\" \"pnpm run start:watch\"",
+    "dev": "pnpm run build && cross-env NODE_ENV=development concurrently --kill-others-on-fail --names build,server \"pnpm run build:watch\" \"pnpm run start:watch\"",
     "build": "node ./build.mjs",
     "build:watch": "node ./build.mjs --watch",
     "start": "node --enable-source-maps --import ./dist/preload.mjs ./dist/index.mjs",
-    "start:watch": "node --watch --watch-preserve-output --enable-source-maps ./dist/index.mjs",
+    "start:watch": "node --watch --watch-preserve-output --enable-source-maps --import ./dist/preload.mjs ./dist/index.mjs",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
