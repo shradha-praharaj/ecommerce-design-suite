@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentContext, ComplaintStatus } from "./types.js";
 import { ComplaintResolutionAgent } from "./complaint-resolution-agent.js";
+import { isComplaintIntent } from "../services/complaint-policy.js";
 import type {
   ComplaintRepository,
   OwnedComplaintOrder,
@@ -107,6 +108,23 @@ describe("ComplaintResolutionAgent deterministic workflow", () => {
     assert.strictEqual(response.checkpoint?.complaint?.orderId, undefined);
   });
 
+  it("starts a complaint from an order card without guessing the issue", async () => {
+    const message = "Raise a complaint for Order #2";
+
+    assert.strictEqual(isComplaintIntent(message), true);
+
+    const response = await new ComplaintResolutionAgent(repository()).execute(
+      context(message),
+      { intent: "complaint_resolution" },
+    );
+
+    assert.match(response.reply, /complaint flow for Order #2/i);
+    assert.strictEqual(response.checkpoint?.complaint?.stage, "awaiting_issue");
+    assert.strictEqual(response.checkpoint?.complaint?.orderId, 2);
+    assert.strictEqual(response.checkpoint?.complaint?.complaintType, undefined);
+    assert.strictEqual(response.checkpoint?.complaint?.orderItemId, undefined);
+  });
+
   it("does not distinguish an unowned order from a missing order", async () => {
     const agent = new ComplaintResolutionAgent(
       repository({ findOwnedOrder: async () => null }),
@@ -152,6 +170,68 @@ describe("ComplaintResolutionAgent deterministic workflow", () => {
       "REPLACEMENT",
     );
     assert.strictEqual(response.complaintWorkflow?.inventory?.available, true);
+  });
+
+  it("clears the cached item when the customer switches to a different order", async () => {
+    const requestedOrderIds: number[] = [];
+    const newOrder = ownedOrder({
+      id: 2,
+      items: [
+        {
+          orderItemId: 501,
+          productId: 101,
+          quantity: 1,
+          name: "ShopNow Phone",
+          imageUrl: null,
+          inStock: true,
+          stockCount: 3,
+        },
+        {
+          orderItemId: 502,
+          productId: 102,
+          quantity: 1,
+          name: "ShopNow Headphones",
+          imageUrl: null,
+          inStock: true,
+          stockCount: 3,
+        },
+      ],
+    });
+    const agent = new ComplaintResolutionAgent(
+      repository({
+        findOwnedOrder: async (_userId, orderId) => {
+          requestedOrderIds.push(orderId);
+          return newOrder;
+        },
+      }),
+    );
+    const response = await agent.execute(
+      context("Order #2", {
+        checkpoint: {
+          version: 2,
+          activeAgent: "complaint_resolution",
+          complaint: {
+            stage: "awaiting_confirmation",
+            complaintType: "DAMAGED_PRODUCT",
+            description: "The product arrived damaged.",
+            requestedResolution: "REPLACEMENT",
+            recommendedResolution: "REPLACEMENT",
+            orderId: 32,
+            orderItemId: 401,
+          },
+        },
+      }),
+      { intent: "complaint_resolution" },
+    );
+
+    assert.deepStrictEqual(requestedOrderIds, [2]);
+    assert.match(response.reply, /which product has the issue/i);
+    assert.strictEqual(response.checkpoint?.complaint?.orderId, 2);
+    assert.strictEqual(response.checkpoint?.complaint?.orderItemId, undefined);
+    assert.deepStrictEqual(response.followUp, [
+      "ShopNow Phone",
+      "ShopNow Headphones",
+    ]);
   });
 
   it("rejects requests beyond the demonstration return window", async () => {

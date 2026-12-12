@@ -75,6 +75,21 @@ function latestCustomerQuery(ctx: AgentContext): string {
   return ctx.message.trim().slice(0, 2000);
 }
 
+function humanReviewReason(ctx: AgentContext): string {
+  const complaint = ctx.checkpoint?.complaint;
+
+  if (complaint?.stage === "ineligible") {
+    return "The deterministic complaint policy marked this request outside the approved demo rules.";
+  }
+  if (
+    complaint?.recommendedResolution === "HUMAN_REVIEW" ||
+    complaint?.requestedResolution === "HUMAN_REVIEW"
+  ) {
+    return "The policy or inventory check requires human judgment before a final decision.";
+  }
+  return "The customer explicitly requested human intervention or support.";
+}
+
 export class ResponsibleAIAgent {
   constructor(
     private readonly createReviewId: () => string = () =>
@@ -192,8 +207,7 @@ export class ResponsibleAIAgent {
         id: this.createReviewId(),
         query: latestCustomerQuery(ctx),
         proposedAction,
-        reason:
-          "The customer requested human intervention. This session is explicitly operating as a demonstration.",
+        reason: humanReviewReason(ctx),
         status: "pending",
         isDemo: true,
         version: 1,

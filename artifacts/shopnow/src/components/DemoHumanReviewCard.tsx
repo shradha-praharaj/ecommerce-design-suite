@@ -15,7 +15,7 @@ type Decision = "approve" | "reject" | "cancel";
 
 const STATUS_LABELS: Record<DemoHumanReviewStatus, string> = {
   pending: "Awaiting simulated decision",
-  approved: "Demo approved",
+  approved: "Approved in demo",
   rejected: "Demo rejected",
   cancelled: "Demo cancelled",
 };
@@ -125,10 +125,10 @@ export function DemoHumanReviewCard({
               disabled={isPending}
               onClick={() => onDecision(review, "approve")}
               className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
-              aria-label={`Simulate approval for review ${review.id}`}
+              aria-label={`Approve for demo: review ${review.id}`}
             >
               <UserRoundCheck size={14} aria-hidden="true" />
-              Simulate approval
+              Approve for demo
             </button>
             <button
               type="button"

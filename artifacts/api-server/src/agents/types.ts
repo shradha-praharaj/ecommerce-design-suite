@@ -119,6 +119,7 @@ export type ComplaintStatus =
 export interface ComplaintWorkflowState {
   stage:
     | "awaiting_order"
+    | "awaiting_issue"
     | "awaiting_item"
     | "awaiting_confirmation"
     | "created"
